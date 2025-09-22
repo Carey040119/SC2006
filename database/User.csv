@@ -1,0 +1,6 @@
+userId,name,email,passwordHash
+U001,Alice Tan,abc@email.com,5f4dcc3b5aa765d61d8327deb882cf99
+U002,Benjamin Lee,ben.lee@email.com,6cb75f652a9b52798eb6cf2201057c73
+U003,Cheryl Lim,cheryl.lim@email.com,098f6bcd4621d373cade4e832627b4f6
+U004,David Ong,david.ong@email.com,25d55ad283aa400af464c76d713c07ad
+U005,Elaine Goh,elaine.goh@email.com,e99a18c428cb38d5f260853678922e03
