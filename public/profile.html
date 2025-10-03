@@ -1,0 +1,11 @@
+<h2>Welcome, <span id="username">${username}</span>!</h2>
+<p>Email: <span id="email">${email}</span></p>
+<p>Password: <span id="password">${password}</span></p>
+
+<button id="logoutBtn">Logout</button>
+
+<script>
+    document.getElementById('logoutBtn').addEventListener('click', function() {
+        window.location.href = '/logout';
+    });
+</script>

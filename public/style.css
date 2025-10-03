@@ -1,0 +1,200 @@
+/* ---------- Basic reset & fonts ---------- */
+:root{
+    --green: #7ED957;
+    --light-green: #e9ffef;
+    --muted: #6b6b6b;
+    --black: #0b0b0b;
+    --nav-height: 72px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html,body { height: 100%; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    color: var(--black);
+    background: #fff;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    padding-bottom: calc(var(--nav-height) + var(--safe-bottom)); /* let content scroll above nav */
+    line-height: 1.25;
+}
+
+/* ---------- App container ---------- */
+.app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ---------- Header ---------- */
+header.app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 20px;
+    border-bottom: 1px solid #e6e6e6;
+    background: #fff;
+}
+.brand {
+    display:flex;
+    align-items:center;
+    gap: 12px;
+    font-weight: 700;
+    font-size: 20px;
+}
+.brand .logo {
+    width:26px;
+    height:26px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+}
+.profile-btn {
+    width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    box-shadow:none;background:transparent;border:none;cursor:pointer;
+    color:#222;font-size:18px;
+}
+
+/* ---------- Main content / hero ---------- */
+main {
+    padding: 28px 20px;
+    flex: 1 0 auto;
+}
+.hero-title {
+    font-size: 36px;
+    line-height: 0.95;
+    font-weight: 800;
+    margin-bottom: 12px;
+    letter-spacing: -0.02em;
+}
+.sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 18px;
+}
+
+/* allow big white space like screenshot */
+.spacer {
+    height: 44vh; /* adjust to simulate space in screenshot */
+}
+
+.tabs {
+    display: flex;
+    margin-bottom: 20px;
+    background-color: #e6ffe6; /* light green */
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.tab {
+    flex: 1;
+    text-align: center;
+    padding: 10px 0;
+    cursor: pointer;
+    font-weight: bold;
+    color: #555;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.tab.active {
+    background-color: #fff;
+    color: #000;
+}
+
+label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+}
+
+input[type="text"], input[type="password"] {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    background-color: #7ED957; /* green */
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #6cc24a;
+}
+/* ---------- Sticky bottom nav ---------- */
+.bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: flex;
+    justify-content: center;
+    background: linear-gradient(#eaffef, #eaffef);
+    padding: 10px 12px calc(10px + var(--safe-bottom));
+    border-top: 1px solid rgba(0,0,0,0.03);
+    box-shadow: 0 -6px 18px rgba(0,0,0,0.04);
+}
+
+.nav-inner {
+    max-width: 480px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    align-items: center;
+    padding: 6px;
+}
+
+.nav-item {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    color: #333;
+    text-decoration: none;
+    padding: 8px 6px;
+    border-radius: 20px;
+    justify-content:center;
+}
+
+.nav-item .icon-wrap {
+    width:44px;height:36px;border-radius:22px;display:flex;align-items:center;justify-content:center;
+}
+
+/* active style: pill with filled green */
+.nav-item.active {
+    color: #0b0b0b;
+    font-weight: bold;
+}
+.nav-item.active .icon-wrap{
+    background: lightgreen;
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,0.04);
+}
+
+.nav-item .icon {
+    width:22px;height:22px;display:block;opacity:0.95;
+}
+
+
+
+/* label under icon */
+.nav-label { font-size:12px; color:#222; }
+
+/* make text and sizes responsive on very small screens */
+@media (max-width:360px){
+    .hero-title { font-size:30px; }
+    header.app-header { padding: 14px 14px; }
+    main { padding: 20px 14px; }
+}

@@ -18,29 +18,51 @@ public class HtmlHandler implements HttpHandler {
     public void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String query = exchange.getRequestURI().getRawQuery();
-        Path filePath;
 
-        if (path.equals("/") || path.equals("/index.html")) {
-            filePath = Paths.get("public", "index.html");
-            if (Files.exists(filePath)) {
-                String html = new String(Files.readAllBytes(filePath), "UTF-8");
-                String errorMsg = "";
-                if (query != null && query.startsWith("error=")) {
-                    String error = query.substring(6); // after "error="
-                    errorMsg = "<div style='color:red;'>" + escapeHtml(java.net.URLDecoder.decode(error, "UTF-8")) + "</div>";
-                }
-                html = html.replace("${error}", errorMsg);
-                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
-                exchange.sendResponseHeaders(200, html.getBytes().length);
+        // Serve style.css directly
+        if (path.equals("/style.css")) {
+            Path cssPath = Paths.get("public", "style.css");
+            if (Files.exists(cssPath)) {
+                byte[] cssBytes = Files.readAllBytes(cssPath);
+                exchange.getResponseHeaders().set("Content-Type", "text/css; charset=UTF-8");
+                exchange.sendResponseHeaders(200, cssBytes.length);
                 OutputStream os = exchange.getResponseBody();
-                os.write(html.getBytes());
+                os.write(cssBytes);
                 os.close();
             } else {
                 send404(exchange);
             }
             return;
-        } else if (path.equals("/login")) {
-            // Accept POST, extract email/password, render second.html with values
+        }
+
+        // Index page
+        if (path.equals("/") || path.equals("/index.html")) {
+            Path masterPath = Paths.get("public", "master.html");
+            Path contentPath = Paths.get("public", "index.html");
+            if (Files.exists(masterPath) && Files.exists(contentPath)) {
+                String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
+                String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
+                String errorMsg = "";
+                if (query != null && query.startsWith("error=")) {
+                    String error = query.substring(6); // after "error="
+                    errorMsg = "<div style='color:red;'>" + escapeHtml(java.net.URLDecoder.decode(error, "UTF-8")) + "</div>";
+                }
+                contentHtml = contentHtml.replace("${error}", errorMsg);
+                String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
+                finalHtml = finalHtml.replace("<a href=\"/profile\"", "<a href=\"/profile\" style=\"display:none;\"");
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
+                OutputStream os = exchange.getResponseBody();
+                os.write(finalHtml.getBytes());
+                os.close();
+            } else {
+                send404(exchange);
+            }
+            return;
+        }
+        // Login handling
+        else if (path.equals("/login")) {
+            // Accept POST, extract email/password, render home.html with values
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 String form = readRequestBody(exchange);
                 String email = "", password = "";
@@ -54,8 +76,8 @@ public class HtmlHandler implements HttpHandler {
                 // Authenticate using AuthController
                 boolean authenticated = authController.authenticate(email, password);
                 if (authenticated) {
-                    // redirect to second.html with email and password displayed
-                    exchange.getResponseHeaders().set("Location", "/second.html");
+                    // redirect to home.html with email and password displayed
+                    exchange.getResponseHeaders().set("Location", "/home");
                     exchange.sendResponseHeaders(302, -1);
                 } else {
                     // Redirect to /index.html with error message
@@ -69,7 +91,9 @@ public class HtmlHandler implements HttpHandler {
                 exchange.close();
                 return;
             }
-        } else if (path.equals("/register")) {
+        }
+        // Registration handling
+        else if (path.equals("/register")) {
             // Accept POST, extract registration details, create new user
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 String form = readRequestBody(exchange);
@@ -113,31 +137,127 @@ public class HtmlHandler implements HttpHandler {
                 exchange.close();
                 return;
             }
-        } else if (path.equals("/second.html")) {
+        }
+        // Home page after login
+        else if (path.equals("/home")) {
             User currentUser = AuthController.getCurrentUser();
             if(currentUser != null) {
-                filePath = Paths.get("public", "second.html");
-                if (Files.exists(filePath)) {
-                    String html = new String(Files.readAllBytes(filePath), "UTF-8");
-                    // Replace placeholders with actual values
-                    String email = currentUser.getEmail();
-                    String username = currentUser.getName();
-                    String password = "********"; // Masked password
-                    html = html.replace("${email}", escapeHtml(email));
-                    html = html.replace("${username}", escapeHtml(username));
-                    html = html.replace("${password}", escapeHtml(password));
+                Path masterPath = Paths.get("public", "master.html");
+                Path navbarPath = Paths.get("public", "navbar.html");
+                Path contentPath = Paths.get("public", "home.html");
+                if (Files.exists(masterPath) && Files.exists(contentPath)) {
+                    String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
+                    String navbarHtml = new String(Files.readAllBytes(navbarPath), "UTF-8");
+                    String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
+                    String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
+                    finalHtml = finalHtml.replace("<!--NAVBAR-->", navbarHtml);
                     exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
-                    exchange.sendResponseHeaders(200, html.getBytes().length);
+                    exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
                     OutputStream os = exchange.getResponseBody();
-                    os.write(html.getBytes());
+                    os.write(finalHtml.getBytes());
                     os.close();
                 } else {
                     send404(exchange);
                 }
             }
             return;
-        } else {
-            filePath = null;
+        }
+        // map_search.html
+        else if (path.equals("/map_search")) {
+            Path masterPath = Paths.get("public", "master.html");
+            Path contentPath = Paths.get("public", "map_search.html");
+            Path navbarPath = Paths.get("public", "navbar.html");
+            if (Files.exists(masterPath) && Files.exists(contentPath)) {
+                String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
+                String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
+                String navbarHtml = new String(Files.readAllBytes(navbarPath), "UTF-8");
+                String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
+                finalHtml = finalHtml.replace("<!--NAVBAR-->", navbarHtml);
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
+                OutputStream os = exchange.getResponseBody();
+                os.write(finalHtml.getBytes());
+                os.close();
+            } else {
+                send404(exchange);
+            }
+        }
+        // green_community.html
+        else if (path.equals("/green_community")) {
+            Path masterPath = Paths.get("public", "master.html");
+            Path contentPath = Paths.get("public", "green_community.html");
+            Path navbarPath = Paths.get("public", "navbar.html");
+            if (Files.exists(masterPath) && Files.exists(contentPath)) {
+                String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
+                String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
+                String navbarHtml = new String(Files.readAllBytes(navbarPath), "UTF-8");
+                String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
+                finalHtml = finalHtml.replace("<!--NAVBAR-->", navbarHtml);
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
+                OutputStream os = exchange.getResponseBody();
+                os.write(finalHtml.getBytes());
+                os.close();
+            } else {
+                send404(exchange);
+            }
+        }
+        // contact_us.html
+        else if (path.equals("/contact_us")) {
+            Path masterPath = Paths.get("public", "master.html");
+            Path contentPath = Paths.get("public", "contact_us.html");
+            Path navbarPath = Paths.get("public", "navbar.html");
+            if (Files.exists(masterPath) && Files.exists(contentPath)) {
+                String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
+                String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
+                String navbarHtml = new String(Files.readAllBytes(navbarPath), "UTF-8");
+                String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
+                finalHtml = finalHtml.replace("<!--NAVBAR-->", navbarHtml);
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
+                OutputStream os = exchange.getResponseBody();
+                os.write(finalHtml.getBytes());
+                os.close();
+            } else {
+                send404(exchange);
+            }
+        }
+        // profile.html
+        else if (path.equals("/profile")) {
+            User currentUser = AuthController.getCurrentUser();
+            if(currentUser != null) {
+                Path masterPath = Paths.get("public", "master.html");
+                Path contentPath = Paths.get("public", "profile.html");
+                Path navbarPath = Paths.get("public", "navbar.html");
+                if (Files.exists(masterPath) && Files.exists(contentPath)) {
+                    String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
+                    String navbarHtml = new String(Files.readAllBytes(navbarPath), "UTF-8");
+                    String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
+                    contentHtml = contentHtml.replace("${email}", escapeHtml(currentUser.getEmail()));
+                    contentHtml = contentHtml.replace("${username}", escapeHtml(currentUser.getName()));
+                    contentHtml = contentHtml.replace("${password}", "********");
+                    String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
+                    finalHtml = finalHtml.replace("<!--NAVBAR-->", navbarHtml);
+                    exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                    exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
+                    OutputStream os = exchange.getResponseBody();
+                    os.write(finalHtml.getBytes());
+                    os.close();
+                } else {
+                    send404(exchange);
+                }
+            }
+            send404(exchange);
+        }
+        // Logout handling
+        else if (path.equals("/logout")) {
+            authController.logout();
+            exchange.getResponseHeaders().set("Location", "/index.html");
+            exchange.sendResponseHeaders(302, -1);
+            return;
+        }
+        else {
+            send404(exchange);
         }
     }
 
