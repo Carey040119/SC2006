@@ -3,9 +3,10 @@ import source_packages.entity.User;
 
 
 public class AuthController {
-    private User currentUser;
-    public boolean authenticate(String username, String password) {
-        User user = DatabaseController.getUserByEmail(username);
+    private static User currentUser;
+    public boolean authenticate(String email, String password) {
+        User user = DatabaseController.getUserByEmail(email);
+        password = HashingUtil.hashPassword(password);
         if (user != null && user.getPasswordHash().equals(password)) {
             // Successful login
             currentUser = user;
@@ -20,7 +21,14 @@ public class AuthController {
         return true;
     }
 
-    public User getCurrentUser() {
+    public static User getCurrentUser() {
         return currentUser;
+    }
+
+    public boolean register(String name, String email, String password) {
+        // Register new user
+        password = HashingUtil.hashPassword(password);
+        boolean registered = DatabaseController.addUser(name, email, password);
+        return registered;
     }
 }

@@ -114,34 +114,55 @@
         <div class="tab" id="registerTab">Register</div>
     </div>
 
-    <form id="loginForm" action="/redirect" method="post">
-        <label for="username">Username</label>
-        <input type="text" id="username" name="username" placeholder="Enter username" required>
+    <div id="errorMsg">${error}</div>
+
+    <form id="loginForm" action="/login" method="post">
+        <label for="email">Email</label>
+        <input type="text" id="email" name="email" placeholder="Enter email" required>
 
         <label for="password">Password</label>
         <input type="password" id="password" name="password" placeholder="Enter password" required>
 
         <button type="submit">Login</button>
     </form>
+
+    <form id="registerForm" action="/register" method="post" style="display:none;">
+        <label for="reg_username">Username</label>
+        <input type="text" id="reg_username" name="username" placeholder="Enter username" required>
+        <label for="reg_email">Email</label>
+        <input type="text" id="reg_email" name="email" placeholder="Enter email" required>
+        <label for="reg_password">Password</label>
+        <input type="password" id="reg_password" name="password" placeholder="Enter password" required>
+
+        <button type="submit">Register</button>
+    </form>
 </div>
 
 <script>
-    // Tab switching (for demo purposes)
+    // Tab switching logic
     const loginTab = document.getElementById('loginTab');
     const registerTab = document.getElementById('registerTab');
     const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
 
     loginTab.addEventListener('click', () => {
         loginTab.classList.add('active');
         registerTab.classList.remove('active');
-        loginForm.querySelector('button').textContent = 'Login';
+        loginForm.style.display = 'block';
+        registerForm.style.display = 'none';
     });
-
     registerTab.addEventListener('click', () => {
         registerTab.classList.add('active');
         loginTab.classList.remove('active');
-        loginForm.querySelector('button').textContent = 'Register';
+        loginForm.style.display = 'none';
+        registerForm.style.display = 'block';
     });
+
+    // Hide error message if not set
+    const errorMsg = document.getElementById('errorMsg');
+    if (!errorMsg.textContent.trim() || errorMsg.textContent.trim() === "${error}") {
+        errorMsg.style.display = 'none';
+    }
 </script>
 
 </body>

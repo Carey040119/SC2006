@@ -8,7 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.Path;
 import java.io.InputStream;
-import source_packages.control.AuthController;
+import source_packages.control.*;
+import source_packages.entity.*;
 
 
 public class HtmlHandler implements HttpHandler {
@@ -16,64 +17,51 @@ public class HtmlHandler implements HttpHandler {
     @Override
     public void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
+        String query = exchange.getRequestURI().getRawQuery();
         Path filePath;
 
         if (path.equals("/") || path.equals("/index.html")) {
             filePath = Paths.get("public", "index.html");
             if (Files.exists(filePath)) {
-                byte[] htmlBytes = Files.readAllBytes(filePath);
+                String html = new String(Files.readAllBytes(filePath), "UTF-8");
+                String errorMsg = "";
+                if (query != null && query.startsWith("error=")) {
+                    String error = query.substring(6); // after "error="
+                    errorMsg = "<div style='color:red;'>" + escapeHtml(java.net.URLDecoder.decode(error, "UTF-8")) + "</div>";
+                }
+                html = html.replace("${error}", errorMsg);
                 exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
-                exchange.sendResponseHeaders(200, htmlBytes.length);
+                exchange.sendResponseHeaders(200, html.getBytes().length);
                 OutputStream os = exchange.getResponseBody();
-                os.write(htmlBytes);
+                os.write(html.getBytes());
                 os.close();
             } else {
                 send404(exchange);
             }
             return;
-        } else if (path.equals("/redirect")) {
-            // Accept POST, extract username/password, render second.html with values
+        } else if (path.equals("/login")) {
+            // Accept POST, extract email/password, render second.html with values
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 String form = readRequestBody(exchange);
-                String username = "", password = "";
+                String email = "", password = "";
                 for (String param : form.split("&")) {
                     String[] pair = param.split("=", 2);
                     if (pair.length == 2) {
-                        if (pair[0].equals("username")) username = java.net.URLDecoder.decode(pair[1], "UTF-8");
+                        if (pair[0].equals("email")) email = java.net.URLDecoder.decode(pair[1], "UTF-8");
                         if (pair[0].equals("password")) password = java.net.URLDecoder.decode(pair[1], "UTF-8");
                     }
                 }
                 // Authenticate using AuthController
-                boolean authenticated = authController.authenticate(username, password);
+                boolean authenticated = authController.authenticate(email, password);
                 if (authenticated) {
-                    Path secondHtmlPath = Paths.get("public", "second.html");
-                    if (Files.exists(secondHtmlPath)) {
-                        String html = new String(Files.readAllBytes(secondHtmlPath), "UTF-8")
-                            .replace("${username}", escapeHtml(username))
-                            .replace("${password}", escapeHtml(password));
-                        exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
-                        exchange.sendResponseHeaders(200, html.getBytes().length);
-                        OutputStream os = exchange.getResponseBody();
-                        os.write(html.getBytes());
-                        os.close();
-                    } else {
-                        send404(exchange);
-                    }
+                    // redirect to second.html with email and password displayed
+                    exchange.getResponseHeaders().set("Location", "/second.html");
+                    exchange.sendResponseHeaders(302, -1);
                 } else {
-                    // Show error message on login page
-                    Path indexHtmlPath = Paths.get("public", "index.html");
-                    if (Files.exists(indexHtmlPath)) {
-                        String html = new String(Files.readAllBytes(indexHtmlPath), "UTF-8");
-                        // Insert error message (simple replace, assumes a placeholder in index.html)
-                        html = html.replace("${error}", "<div style='color:red;'>Invalid username or password</div>");
-                        exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
-                        exchange.sendResponseHeaders(200, html.getBytes().length);
-                        OutputStream os = exchange.getResponseBody();
-                        os.write(html.getBytes());
-                        os.close();
-                    } else {
-                        send404(exchange);
-                    }
+                    // Redirect to /index.html with error message
+                    String errorMsg = java.net.URLEncoder.encode("Invalid username or password", "UTF-8");
+                    exchange.getResponseHeaders().set("Location", "/index.html?error=" + errorMsg);
+                    exchange.sendResponseHeaders(302, -1);
                 }
                 return;
             } else {
@@ -81,6 +69,73 @@ public class HtmlHandler implements HttpHandler {
                 exchange.close();
                 return;
             }
+        } else if (path.equals("/register")) {
+            // Accept POST, extract registration details, create new user
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                String form = readRequestBody(exchange);
+                String username = "", email = "", password = "";
+                for (String param : form.split("&")) {
+                    String[] pair = param.split("=", 2);
+                    if (pair.length == 2) {
+                        if (pair[0].equals("username")) username = java.net.URLDecoder.decode(pair[1], "UTF-8");
+                        if (pair[0].equals("email")) email = java.net.URLDecoder.decode(pair[1], "UTF-8");
+                        if (pair[0].equals("password")) password = java.net.URLDecoder.decode(pair[1], "UTF-8");
+                    }
+                }
+                // validate input
+                String errorMsg = null;
+                if (!ValidationUtil.isValidEmail(email)) {
+                    errorMsg = "Invalid email format.";
+                } else if (!ValidationUtil.isValidPassword(password)) {
+                    errorMsg = "Password must be at least 8 characters long and contain at least one digit.";
+                }
+                if (errorMsg != null) {
+                    // Redirect to /index.html with error message
+                    String encodedMsg = java.net.URLEncoder.encode(errorMsg, "UTF-8");
+                    exchange.getResponseHeaders().set("Location", "/index.html?error=" + encodedMsg);
+                    exchange.sendResponseHeaders(302, -1);
+                    return;
+                } else {
+                    boolean registered = authController.register(username, email, password);
+                    String msg;
+                    if (registered) {
+                        msg = "<div style='color:green;'>Registration successful! Please log in.</div>";
+                    } else {
+                        msg = "<div style='color:red;'>Registration failed. Email may already be in use.</div>";
+                    }
+                    String encodedMsg = java.net.URLEncoder.encode(msg, "UTF-8");
+                    exchange.getResponseHeaders().set("Location", "/index.html?error=" + encodedMsg);
+                    exchange.sendResponseHeaders(302, -1);
+                }
+                return;
+            } else {
+                exchange.sendResponseHeaders(405, -1);
+                exchange.close();
+                return;
+            }
+        } else if (path.equals("/second.html")) {
+            User currentUser = AuthController.getCurrentUser();
+            if(currentUser != null) {
+                filePath = Paths.get("public", "second.html");
+                if (Files.exists(filePath)) {
+                    String html = new String(Files.readAllBytes(filePath), "UTF-8");
+                    // Replace placeholders with actual values
+                    String email = currentUser.getEmail();
+                    String username = currentUser.getName();
+                    String password = "********"; // Masked password
+                    html = html.replace("${email}", escapeHtml(email));
+                    html = html.replace("${username}", escapeHtml(username));
+                    html = html.replace("${password}", escapeHtml(password));
+                    exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                    exchange.sendResponseHeaders(200, html.getBytes().length);
+                    OutputStream os = exchange.getResponseBody();
+                    os.write(html.getBytes());
+                    os.close();
+                } else {
+                    send404(exchange);
+                }
+            }
+            return;
         } else {
             filePath = null;
         }
