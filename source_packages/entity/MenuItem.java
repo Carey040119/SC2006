@@ -1,33 +1,25 @@
 package source_packages.entity;
 
 public class MenuItem {
+    private String title;
+    private String path;  
+    private String icon;
 
-    private String title; 
-    private String icon;  
-
-    public MenuItem(String title, String icon) {
+    public MenuItem(String title, String path, String icon) {
         this.title = title;
+        this.path = path;
         this.icon = icon;
-    }
-
-    public void onClick(NavBar navbar) {
-        System.out.println("Clicked on menu: " + title);
-        navbar.navigateTo(this); 
     }
 
     public String getTitle() {
         return title;
     }
 
-    public void setTitle(String title) {
-        this.title = title;
+    public String getPath() {
+        return path;
     }
 
     public String getIcon() {
         return icon;
-    }
-
-    public void setIcon(String icon) {
-        this.icon = icon;
     }
 }
