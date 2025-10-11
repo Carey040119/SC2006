@@ -1,11 +1,165 @@
-<h2>Welcome, <span id="username">${username}</span>!</h2>
-<p>Email: <span id="email">${email}</span></p>
-<p>Password: <span id="password">${password}</span></p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 
-<button id="logoutBtn">Logout</button>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', 'Helvetica Neue', sans-serif;
+    }
 
-<script>
+    body {
+      background-color: #f4f8f5;
+      color: #333;
+    }
+
+    .app-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 20px;
+      border-bottom: 1px solid #e2e2e2;
+      background-color: white;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+    }
+
+    .brand {
+      font-weight: bold;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .profile-icon {
+      text-decoration: none;
+      font-size: 1.5rem;
+      color: #555;
+    }
+
+    /* Main Profile Section */
+    .profile-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 60px 15px; /* slightly more space for centering effect */
+      min-height: 80vh;
+    }
+
+    .profile-card {
+      position: absolute;       
+      top: 50%;                 
+      left: 50%;                
+      transform: translate(-50%, -50%); 
+      background-color: white;
+      padding: 40px 30px;
+      border-radius: 22px;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+      text-align: center;
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .avatar {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      position: absolute;
+      top: -50px; /* move upward */
+      left: 50%;
+      transform: translateX(-50%);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
+      background-color: white;
+      padding: 5px;
+    }
+
+    .profile-card h2 {
+      font-size: 1.8rem;
+      margin-top: 60px; /* space under floating image */
+      margin-bottom: 10px;
+      color: #2e7d32;
+      font-weight: 600;
+    }
+
+    .profile-card p {
+      margin: 8px 0;
+      font-size: 1rem;
+      color: #444;
+      font-weight: 400;
+    }
+
+    .profile-card strong {
+      color: #222;
+      font-weight: 500;
+    }
+
+    /* Logout button */
+    button {
+      width: 100%;
+      background-color: #82ce64;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      font-size: 1rem;
+      border-radius: 12px;
+      margin-top: 25px;
+      cursor: pointer;
+      transition: background 0.3s ease, transform 0.1s ease;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+    }
+
+    button:hover {
+      background-color: #66b24e;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 15px;
+      font-size: 0.9rem;
+      color: #777;
+      background-color: transparent;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+
+    <main class="profile-container">
+      <div class="profile-card">
+        <img src="https://cdn-icons-png.flaticon.com/512/1077/1077012.png" class="avatar" alt="User Avatar">
+
+        <h2>Welcome, <span id="username">Carey</span>!</h2>
+        <p><strong>Email:</strong> <span id="email">2190602899carey@gmail.com</span></p>
+        <p><strong>Password:</strong> ********</p>
+
+        <button id="logoutBtn">Logout</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p>🌱 Building a Greener Future Together</p>
+    </footer>
+  </div>
+
+  <script>
     document.getElementById('logoutBtn').addEventListener('click', function() {
+      const confirmLogout = confirm("Are you sure you want to log out?");
+      if (confirmLogout) {
         window.location.href = '/logout';
+      }
     });
-</script>
+  </script>
+</body>
+</html>
+
+
