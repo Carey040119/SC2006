@@ -97,13 +97,14 @@ public class HtmlHandler implements HttpHandler {
             // Accept POST, extract registration details, create new user
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
                 String form = readRequestBody(exchange);
-                String username = "", email = "", password = "";
+                String username = "", email = "", password = "", confirmPassword = "";
                 for (String param : form.split("&")) {
                     String[] pair = param.split("=", 2);
                     if (pair.length == 2) {
                         if (pair[0].equals("username")) username = java.net.URLDecoder.decode(pair[1], "UTF-8");
                         if (pair[0].equals("email")) email = java.net.URLDecoder.decode(pair[1], "UTF-8");
                         if (pair[0].equals("password")) password = java.net.URLDecoder.decode(pair[1], "UTF-8");
+                        if (pair[0].equals("confirm_password")) confirmPassword = java.net.URLDecoder.decode(pair[1], "UTF-8");
                     }
                 }
                 // validate input
@@ -112,6 +113,8 @@ public class HtmlHandler implements HttpHandler {
                     errorMsg = "Invalid email format.";
                 } else if (!ValidationUtil.isValidPassword(password)) {
                     errorMsg = "Password must be at least 8 characters long and contain at least one digit.";
+                } else if (!password.equals(confirmPassword)) {
+                    errorMsg = "Passwords do not match.";
                 }
                 if (errorMsg != null) {
                     // Redirect to /index.html with error message

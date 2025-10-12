@@ -1,1 +1,554 @@
-<h1>Map Search</h1>
+<h1 class="hero-title">Singapore Eco Area</h1>
+<div class="hero-sub">Discover green spots near you</div>
+
+<!-- search -->
+<div class="search-row">
+  <div class="search" role="search" aria-label="Search places">
+    <input id="search-input" type="search" placeholder="Search (e.g. 'Marina Bay')" aria-label="Search" autocomplete="off" />
+    <button id="search-btn" class="search-btn" aria-label="Execute search">Search</button>
+  </div>
+  <!-- search btn -->
+  
+  <!-- suggestions container (initially empty) -->
+  <ul id="search-suggestions" hidden></ul>
+</div>
+
+<!-- segmented control -->
+<div class="segmented" role="tablist" aria-label="Filters">
+<div class="seg active" role="tab" aria-selected="true" id="seg1" data-value="Green Buildings">Green Buildings</div>
+<div class="seg" role="tab" id="seg2" data-value="Green Trails">Green Trails</div>
+<div class="seg" role="tab" id="seg3" data-value="Recycling Bins">Recycling Bins</div>
+</div>
+
+<!-- map card -->
+<div class="map-card" aria-hidden="false">
+  <div class="map" id="map"></div>
+  <div id="map-loading" style="display:none; position:absolute; top:0; left:0; right:0; bottom:0; background:rgba(255,255,255,0.7); z-index:10; align-items:center; justify-content:center; font-size:1.5em;">
+    <div>
+      <span class="spinner" style="display:inline-block;width:32px;height:32px;border:4px solid #ccc;border-top:4px solid #2e7d32;border-radius:50%;animation:spin 1s linear infinite;vertical-align:middle;"></span>
+      <span style="margin-left:12px;">Loading map...</span>
+    </div>
+  </div>
+</div>
+
+<!-- results / cards -->
+<section class="cards" aria-live="polite">
+</section>
+
+
+  <script>
+    // Segment toggle
+    document.querySelectorAll('.segmented .seg').forEach(seg => {
+      seg.addEventListener('click', () => {
+        document.querySelectorAll('.segmented .seg').forEach(s => s.classList.remove('active'));
+        seg.classList.add('active');
+        // Hook: filter cards or map markers here
+      });
+    });
+
+    // Nav active state (demo-only)
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        item.classList.add('active');
+      });
+    });
+
+    // More buttons demo
+    document.querySelectorAll('.more-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        alert('Open details (demo) — implement modal/page navigation here.');
+      });
+    });
+  </script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBFS3URxBdnXhfgoeYJEzohEP9I7NZPWIg&libraries=places&callback=initMap" async defer></script>
+
+  <script>
+      let map;
+let markers = [];
+let infoWindow;
+let description = {}; // you were using this; we keep it
+
+function clearMarkers() {
+  markers.forEach(m => m.setMap(null));
+  markers = [];
+}
+
+function addMarkerForLocation(loc) {
+  const pos = { lat: parseFloat(loc.lat), lng: parseFloat(loc.lng) };
+  const marker = new google.maps.Marker({
+    position: pos,
+    map,
+    title: loc.title,
+  });
+  // store description on marker for convenience
+  marker._desc = loc.description || "";
+  marker._category = loc.category || "";
+
+  // Click opens InfoWindow and highlights card
+  marker.addListener('click', () => {
+    if (!infoWindow) infoWindow = new google.maps.InfoWindow();
+    infoWindow.setContent(`<div style="max-width:220px"><strong>${escapeHtml(marker.getTitle())}</strong><div>${escapeHtml(marker._desc)}</div></div>`);
+    infoWindow.open(map, marker);
+
+    // scroll to & highlight card
+    const card = document.querySelector(`.card[data-title="${cssEscape(marker.getTitle())}"]`);
+    if (card) {
+      document.querySelectorAll('.card').forEach(c => c.classList.remove('highlight'));
+      card.classList.add('highlight');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+
+  markers.push(marker);
+  return marker;
+}
+
+function renderCards(locations) {
+  const cardsContainer = document.querySelector('.cards');
+  cardsContainer.innerHTML = ''; // clear existing
+
+  locations.forEach(loc => {
+    const card = document.createElement('article');
+    card.className = 'card';
+    // attach data attributes used for filtering and lookup
+    card.setAttribute('data-title', loc.title || '');
+    card.setAttribute('data-category', loc.category || '');
+
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="card-header">
+          <div class="card-title">${escapeHtml(loc.title || 'Untitled')}</div>
+          <div class="card-tag">${escapeHtml(loc.category || 'Uncategorized')}</div>
+          <div class="card-tag">Distance: ${escapeHtml(loc.distance || '-')} km</div>
+        </div>
+      </div>
+      <p class="card-desc">${escapeHtml(loc.description || '')}</p>
+      <button class="more-btn" aria-label="More about ${escapeHtml(loc.title || '')}">Navigate</button>
+    `;
+    // click behavior: center map on marker and open its infoWindow
+    card.addEventListener('click', () => {
+      // find marker by title (assumes unique titles)
+      const marker = markers.find(m => m.getTitle() === loc.title);
+      if (marker) {
+        map.panTo(marker.getPosition());
+        map.setZoom(16);
+        google.maps.event.trigger(marker, 'click'); // open info window
+      }
+    });
+
+    // 'More' button behavior: open Google Maps directions in new tab
+    card.querySelector('.more-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      // If anchorLatLng is not set, fallback to alert
+      if (!anchorLatLng) {
+        alert(`More about ${loc.title}\n\n${loc.description}`);
+        return;
+      }
+      const origin = `${anchorLatLng.lat},${anchorLatLng.lng}`;
+      const destination = `${loc.lat},${loc.lng}`;
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=walking`;
+      window.open(url, '_blank');
+    });
+
+    cardsContainer.appendChild(card);
+  });
+}
+
+// Simple HTML escaping to avoid injecting raw HTML
+function escapeHtml(s) {
+  if (typeof s === 'string') {
+    if (!s) return '';
+    return s.replace(/[&<>"']/g, function (m) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]);
+    });
+  }
+  return s && s.toString ? s.toString() : s === null || s === undefined ? '' : s;
+}
+
+// CSS-safe attribute value (basic)
+function cssEscape(s) {
+  return (s || '').replace(/"/g, '\\"').replace(/'/g, "\\'");
+}
+
+// Filter function used by segmented control
+function applyFilter(category) {
+  document.querySelectorAll('.card').forEach(card => {
+    const cat = card.getAttribute('data-category') || '';
+    if (!category || category === 'All' || cat === category) {
+      card.style.display = '';
+    } else {
+      card.style.display = 'none';
+    }
+  });
+  // Also toggle markers
+  markers.forEach(m => {
+    if (!category || category === 'All' || m._category === category) {
+      m.setMap(map);
+    } else {
+      m.setMap(null);
+    }
+  });
+}
+
+/* ---- Search with "Current location" as first option + Places Autocomplete predictions ---- */
+
+function initSearchWithCurrentOption(map, onPickLatLng) {
+  const input = document.getElementById('search-input');
+  const sugg = document.getElementById('search-suggestions');
+
+  const autocompleteService = new google.maps.places.AutocompleteService();
+  const placesService = new google.maps.places.PlacesService(map);
+
+  let predictionsCache = [];
+  let debounceTimer = null;
+
+  // Helper to show suggestions list
+  function showSuggestions(predictions) {
+    predictionsCache = predictions || [];
+    sugg.innerHTML = '';
+
+    // First option: Current location
+    const currentLi = document.createElement('li');
+    currentLi.textContent = 'Current location';
+    currentLi.classList.add('current-option');
+    currentLi.dataset.type = 'current';
+    currentLi.addEventListener('click', () => selectSuggestion({ type: 'current' }));
+    sugg.appendChild(currentLi);
+
+    // Then the predictions
+    for (let i = 0; i < (predictions || []).length; i++) {
+      const p = predictions[i];
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>${escapeHtml(p.structured_formatting.main_text)}</strong>
+                      <span class="muted">${escapeHtml(p.structured_formatting.secondary_text || '')}</span>`;
+      li.dataset.placeId = p.place_id;
+      li.dataset.type = 'prediction';
+      li.addEventListener('click', () => selectSuggestion({ type: 'prediction', placeId: p.place_id, description: p.description }));
+      sugg.appendChild(li);
+    }
+
+    // show/hide
+    if (sugg.children.length > 0) {
+      sugg.hidden = false;
+    } else {
+      sugg.hidden = true;
+    }
+  }
+
+  // Clear suggestions
+  function hideSuggestions() {
+    sugg.hidden = true;
+    sugg.innerHTML = '';
+  }
+
+  // When user chooses a suggestion
+  async function selectSuggestion(selection) {
+    hideSuggestions();
+    if (selection.type === 'current') {
+      // Only update input, do not execute search
+      input.value = 'Current location';
+    } else if (selection.type === 'prediction') {
+      // Only update input, do not execute search
+      input.value = selection.description;
+    }
+    // Do not call onPickLatLng here
+  }
+
+  // Debounced input handler to ask AutocompleteService for suggestions
+  input.addEventListener('input', (e) => {
+    const v = input.value.trim();
+    if (debounceTimer) clearTimeout(debounceTimer);
+    if (!v) { hideSuggestions(); return; }
+
+    debounceTimer = setTimeout(() => {
+      autocompleteService.getPlacePredictions({ input: v, componentRestrictions: { country: 'sg' } }, (preds, status) => {
+        if (status === google.maps.places.PlacesServiceStatus.OK && preds) {
+          showSuggestions(preds);
+        } else {
+          // still show Current location at least
+          showSuggestions([]);
+        }
+      });
+    }, 250);
+  });
+
+  // hide when clicking outside
+  document.addEventListener('click', (ev) => {
+    if (!sugg.contains(ev.target) && ev.target !== input) {
+      hideSuggestions();
+    }
+  });
+
+  // optional: keyboard navigation (Up/Down/Enter)
+  input.addEventListener('keydown', (ev) => {
+    if (sugg.hidden) return;
+    const items = Array.from(sugg.querySelectorAll('li'));
+    const active = sugg.querySelector('li.active');
+    let idx = active ? items.indexOf(active) : -1;
+    if (ev.key === 'ArrowDown') {
+      if (idx < items.length - 1) idx++;
+      items.forEach(i => i.classList.remove('active'));
+      if (idx >= 0) items[idx].classList.add('active');
+      ev.preventDefault();
+    } else if (ev.key === 'ArrowUp') {
+      if (idx > 0) idx--;
+      items.forEach(i => i.classList.remove('active'));
+      if (idx >= 0) items[idx].classList.add('active');
+      ev.preventDefault();
+    } else if (ev.key === 'Enter') {
+      if (idx >= 0 && items[idx]) {
+        items[idx].click();
+        ev.preventDefault();
+      } else {
+        // If no selection, choose first suggestion (Current location)
+        const first = items[0];
+        if (first) first.click();
+        ev.preventDefault();
+      }
+    }
+  });
+}
+
+/* ---- Hook into your existing initMap: call initSearchWithCurrentOption and reuse map update flow ---- */
+
+function initMap() {
+  // Show loading spinner at start
+  showMapLoading(true);
+
+  map = new google.maps.Map(document.getElementById('map'), {
+    center: { lat: 1.3521, lng: 103.8198 },
+    zoom: 12
+  });
+  infoWindow = new google.maps.InfoWindow();
+
+  // Hide loading spinner after map tiles loaded
+  google.maps.event.addListenerOnce(map, 'tilesloaded', function() {
+    showMapLoading(false);
+  });
+
+  // initialize search widgets (this will create "Current location" + predictions)
+  let lastSearchParams = null;
+  initSearchWithCurrentOption(map, ({ lat, lng, title, address }) => {
+    // Save the last search params for use when search button is pressed
+    lastSearchParams = { lat, lng, title, address };
+  });
+
+  // Add search button handler
+  document.getElementById('search-btn').addEventListener('click', async () => {
+    showMapLoading(true); // Show spinner before search
+
+    const input = document.getElementById('search-input');
+    const v = input.value.trim();
+
+    // If "Current location" is selected
+    if (v === 'Current location') {
+      if (!navigator.geolocation) {
+        alert('Geolocation not supported by your browser.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        anchorLatLng = { lat, lng }; // store anchor marker
+        map.panTo({ lat, lng });
+        map.setZoom(15);
+        clearMarkers();
+        const anchorMarker = new google.maps.Marker({
+          position: { lat, lng },
+          map,
+          title: 'Current location',
+          icon: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+        });
+        const category = document.querySelector('.segmented .seg.active').dataset.value;
+        try {
+          const response = await fetch('/locations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lat, lng, category })
+          });
+          const text = await response.text();
+          let locations;
+          try {
+            locations = JSON.parse(text);
+          } catch (e) {
+            console.error('Failed to parse JSON from server:', e, text);
+            throw e;
+          }
+          clearMarkers();
+          anchorMarker.setMap(map);
+          if (!Array.isArray(locations)) {
+            console.error('Expected array from server, got:', locations);
+            return;
+          }
+          locations.forEach(loc => {
+            const normalized = {
+              lat: Number(loc.lat),
+              lng: Number(loc.lng),
+              title: loc.title,
+              description: loc.description,
+              category: loc.category
+            };
+            addMarkerForLocation(normalized);
+            description[normalized.title] = normalized.description;
+          });
+          renderCards(locations);
+          showMapLoading(false);
+          console.log('Markers and cards updated with', locations.length, 'items');
+        } catch (err) {
+          console.error('Error fetching locations:', err);
+          alert('Failed to load nearby locations: ' + (err.message || err));
+          showMapLoading(false);
+        }
+      }, (err) => {
+        alert('Error getting current location: ' + err.message);
+      }, { timeout: 10000 });
+      return;
+    }
+
+    // Fix: check lastSearchParams before destructuring
+    if (!lastSearchParams) {
+      // Try geocoding the input value
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode({ address: v }, async (results, status) => {
+        if (status === 'OK' && results && results.length > 0) {
+          const lat = results[0].geometry.location.lat();
+          const lng = results[0].geometry.location.lng();
+          anchorLatLng = { lat, lng }; // store anchor marker
+          // ...existing code to update map, markers, cards...
+          map.panTo({ lat, lng });
+          map.setZoom(15);
+          clearMarkers();
+          const anchorMarker = new google.maps.Marker({
+            position: { lat, lng },
+            map,
+            title: 'Selected location',
+            icon: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+          });
+          const category = document.querySelector('.segmented .seg.active').dataset.value;
+          try {
+            const response = await fetch('/locations', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ lat, lng, category })
+            });
+            const text = await response.text();
+            let locations;
+            try {
+              locations = JSON.parse(text);
+            } catch (e) {
+              console.error('Failed to parse JSON from server:', e, text);
+              throw e;
+            }
+            clearMarkers();
+            anchorMarker.setMap(map);
+            if (!Array.isArray(locations)) {
+              console.error('Expected array from server, got:', locations);
+              return;
+            }
+            locations.forEach(loc => {
+              const normalized = {
+                lat: Number(loc.lat),
+                lng: Number(loc.lng),
+                title: loc.title,
+                description: loc.description,
+                category: loc.category
+              };
+              addMarkerForLocation(normalized);
+              description[normalized.title] = normalized.description;
+            });
+            renderCards(locations);
+            showMapLoading(false);
+            console.log('Markers and cards updated with', locations.length, 'items');
+          } catch (err) {
+            console.error('Error fetching locations:', err);
+            alert('Failed to load nearby locations: ' + (err.message || err));
+            showMapLoading(false);
+          }
+        } else {
+          alert('Please select a location from suggestions or enter a valid address.');
+          showMapLoading(false);
+        }
+      });
+      return;
+    }
+
+    // Only destructure if lastSearchParams is set
+    const { lat, lng, title } = lastSearchParams;
+    anchorLatLng = { lat, lng }; // store anchor marker
+    // ...existing code for anchorMarker, fetch, etc...
+    map.panTo({ lat, lng });
+    map.setZoom(15);
+
+    // optional: clear old "anchor" marker(s) and place one
+    clearMarkers();
+    const anchorMarker = new google.maps.Marker({
+      position: { lat, lng },
+      map,
+      title: title || 'Selected location',
+      icon: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+    });
+
+    const category = document.querySelector('.segmented .seg.active').dataset.value;
+    try {
+      const response = await fetch('/locations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lat, lng, category })
+      });
+
+      const text = await response.text();
+      let locations;
+      try {
+        locations = JSON.parse(text);
+      } catch (e) {
+        console.error('Failed to parse JSON from server:', e, text);
+        throw e;
+      }
+
+      clearMarkers();
+      anchorMarker.setMap(map);
+
+      if (!Array.isArray(locations)) {
+        console.error('Expected array from server, got:', locations);
+        return;
+      }
+
+      locations.forEach(loc => {
+        const normalized = {
+          lat: Number(loc.lat),
+          lng: Number(loc.lng),
+          title: loc.title,
+          description: loc.description,
+          category: loc.category
+        };
+        addMarkerForLocation(normalized);
+        description[normalized.title] = normalized.description;
+      });
+
+      renderCards(locations);
+      showMapLoading(false);
+      console.log('Markers and cards updated with', locations.length, 'items');
+    } catch (err) {
+      console.error('Error fetching locations:', err);
+      alert('Failed to load nearby locations: ' + (err.message || err));
+      showMapLoading(false);
+    }
+  });
+
+  function showMapLoading(show) {
+    const loadingDiv = document.getElementById('map-loading');
+    if (loadingDiv) loadingDiv.style.display = show ? 'flex' : 'none';
+  }
+  }
+  </script>
+  <style>
+@keyframes spin {
+  0% { transform: rotate(0deg);}
+  100% { transform: rotate(360deg);}
+}
+</style>
+</body>
+</html>
+</html>

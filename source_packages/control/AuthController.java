@@ -5,7 +5,7 @@ import source_packages.entity.User;
 public class AuthController {
     private static User currentUser;
     public boolean authenticate(String email, String password) {
-        User user = DatabaseController.getUserByEmail(email);
+        User user = UserDatabaseController.getUserByEmail(email);
         password = HashingUtil.hashPassword(password);
         if (user != null && user.getPasswordHash().equals(password)) {
             // Successful login
@@ -28,7 +28,7 @@ public class AuthController {
     public boolean register(String name, String email, String password) {
         // Register new user
         password = HashingUtil.hashPassword(password);
-        boolean registered = DatabaseController.addUser(name, email, password);
+        boolean registered = UserDatabaseController.addUser(name, email, password);
         return registered;
     }
 }

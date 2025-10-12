@@ -69,7 +69,7 @@ main {
     margin-bottom: 12px;
     letter-spacing: -0.02em;
 }
-.sub {
+.hero-sub {
     font-size: 14px;
     color: var(--muted);
     margin-bottom: 18px;
@@ -77,7 +77,7 @@ main {
 
 /* allow big white space like screenshot */
 .spacer {
-    height: 44vh; /* adjust to simulate space in screenshot */
+    height: 20vh; 
 }
 
 .tabs {
@@ -131,6 +131,146 @@ button {
 button:hover {
     background-color: #6cc24a;
 }
+
+.search-btn {
+    width: fit-content;
+}
+
+/* search bar */
+.search-row { gap:10px; align-items:center; margin-bottom: 14px; }
+.search {
+    background:#f1f1f1;
+    border-radius: 20px;
+    padding: 12px 14px;
+    display:flex; align-items:center; gap:10px;
+}
+.search input {
+    border:0; outline:none; background:transparent; font-size:15px; color:var(--muted);
+    width:100%;
+}
+.mic-btn {
+    width:38px; height:38px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; border:none; background:transparent; cursor:pointer;
+}
+/* Search suggestions dropdown */
+#search-suggestions {
+  position: absolute;
+  z-index: 1000;
+  background: #fff;
+  border: 1px solid rgba(0,0,0,0.12);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+  list-style: none;
+  margin: 6px 0 0 0;
+  padding: 0;
+  width: 320px; /* match your search width */
+  max-height: 320px;
+  overflow: auto;
+  border-radius: 6px;
+}
+#search-suggestions li {
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+#search-suggestions li:hover,
+#search-suggestions li.active {
+  background: #f1f8ee;
+}
+#search-suggestions .muted {
+  display: block;
+  color: #666;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.search-row { position: relative; } /* ensure suggestions position */
+
+
+/* segmented filter control */
+.segmented {
+    display:flex; gap: 10px; margin: 6px 0 16px 0;
+    align-items:center;
+}
+.segmented .seg {
+    flex:1;
+    text-align:center;
+    padding:10px 12px;
+    border-radius: 24px;
+    background:#f2f4f3;
+    cursor:pointer;
+    font-weight:600;
+    color:#222;
+    border:1px solid rgba(0,0,0,0.03);
+}
+.segmented .seg + .seg { border-left: 1px solid rgba(0,0,0,0.02); }
+.segmented .seg.active {
+    background: var(--light-green);
+    box-shadow: inset 0 -1px rgba(0,0,0,0.02);
+    color: #0b0b0b;
+}
+
+/* map container (responsive) */
+.map-card {
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 6px 20px rgba(7,7,7,0.06);
+    margin-bottom: 18px;
+    border: 1px solid rgba(0,0,0,0.03);
+}
+.map {
+    width:100%;
+    height:200px;
+    border:0;
+    display:block;
+}
+.loading {
+    position:absolute; left:12px; top:12px; z-index:200; background:#fff; padding:8px 10px; border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,0.08);
+    font-family:system-ui,Arial; font-size:14px;
+}
+
+/* list of cards */
+.cards { display:flex; flex-direction:column; gap:14px; margin-bottom: 24px; }
+.card {
+    background:#fff;
+    border-radius: var(--card-radius);
+    padding:16px;
+    box-shadow: 0 6px 20px rgba(7,7,7,0.04);
+    border: 1px solid rgba(0,0,0,0.03);
+    position:relative;
+}
+.card-title {
+    font-size:20px; font-weight:700; overflow:hidden; text-overflow:ellipsis;
+}
+.more-btn {
+    background:var(--green);
+    color:white;
+    padding:8px 14px;
+    border-radius:20px;
+    font-weight:700;
+    border:none;
+    cursor:pointer;
+    min-width:56px;
+    text-align:center;
+    margin: 10px 0px 0px 0px;
+    width: 40%;
+}
+.card-tag {
+    display:inline-block;
+    margin-top:10px;
+    padding:6px 10px;
+    border-radius:16px;
+    background:#f0f0f0;
+    color:#444;
+    font-size:13px;
+    font-weight:600;
+}
+.card-desc {
+    margin-top:14px;
+    color: #9b9b9b;
+    font-size:16px;
+    line-height:1.45;
+    max-width:100%;
+}
+
+
 /* ---------- Sticky bottom nav ---------- */
 .bottom-nav {
     position: fixed;
@@ -197,4 +337,11 @@ button:hover {
     .hero-title { font-size:30px; }
     header.app-header { padding: 14px 14px; }
     main { padding: 20px 14px; }
+}
+
+/* smaller screens */
+@media (max-width:380px) {
+    .hero-title { font-size:34px; }
+    .map-iframe { height:170px; }
+    .card-title { font-size:18px; }
 }

@@ -4,7 +4,7 @@ import java.util.*;
 import java.io.*;
 import source_packages.entity.User;
 
-public class DatabaseController {
+public class UserDatabaseController {
     private static final String USER_DB_PATH = "database/User.csv";
     private static List<User> userList = getDB();
 
@@ -15,7 +15,7 @@ public class DatabaseController {
             for (User user : userList) {
                 pw.printf("%s,%s,%s,%s%n", user.getUserId(), user.getName(), user.getEmail(), user.getPasswordHash());
             }
-            DatabaseController.userList = new ArrayList<>(userList);
+            UserDatabaseController.userList = new ArrayList<>(userList);
         } catch (IOException e) {
             e.printStackTrace();
         }

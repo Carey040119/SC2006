@@ -1,27 +1,52 @@
 package source_packages.entity;
 
 public class GreenBuilding {
-    private String buildingId;
     private String name;
     private GeoPoint location;
-    private String address;
-    private String certification;
-    private String type;
+    private String postalCode;
+    private String award;
 
-    public GreenBuilding(String buildingId, String name, GeoPoint location, String address, String certification, String type) {
-        this.buildingId = buildingId;
-        this.name = name;
-        this.location = location;
-        this.address = address;
-        this.certification = certification;
-        this.type = type;
+    public GreenBuilding(String buildingName, String postalCode, String award, String coordinates) {
+        this.name = buildingName;
+        this.postalCode = postalCode;
+        this.award = award;
+        setCoordinates(coordinates);
     }
 
     public void viewDetails() {
-        System.out.println("Green Building: " + name + " | Cert: " + certification + " | Address: " + address);
+        System.out.println("Green Building: " + name + " | Address: " + postalCode + " | Award: " + award);
     }
 
     public void navigate() {
         //To be done
     }
+    public void setLocation(GeoPoint location) {
+        this.location = location;
+    }
+    public void setCoordinates(String coordinates) {
+        // Parse coordinates string to extract latitude and longitude
+        String[] coords = coordinates.replaceAll("[\\[\\]\\s]", "").split(",");
+        if (coords.length == 3) {
+            try {
+                double lon = Double.parseDouble(coords[0]);
+                double lat = Double.parseDouble(coords[1]);
+                this.location = new GeoPoint(lat, lon);
+            } catch (NumberFormatException e) {
+                e.printStackTrace();
+                this.location = new GeoPoint(0, 0); // Default to (0,0) on parse error
+            }
+        } else {
+            this.location = new GeoPoint(0, 0); // Default to (0,0) if format is unexpected
+        }
+    }
+    public GeoPoint getLocation() {
+        return location;
+    }
+    public String getName() {
+        return name;
+    }
+    public String getDescription() {
+        return String.format("Award: %s, Postal Code: %s", award, postalCode);
+    }
+
 }
