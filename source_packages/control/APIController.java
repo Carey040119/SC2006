@@ -32,12 +32,12 @@ public class APIController {
     public static void green_building_geo_location() {
         String datasetId = "d_da116ef216e3fb501846e1c9faf7e683";
         String url = "https://api-open.data.gov.sg/v1/public/api/datasets/" + datasetId + "/poll-download";
-
+        System.err.println("Fetching green building data from: " + url);
         HttpClient client = HttpClient.newHttpClient();
         try {
             HttpRequest initialRequest = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .timeout(java.time.Duration.ofSeconds(10)) // Add timeout
+                    .timeout(java.time.Duration.ofSeconds(20)) // Add timeout
                     .build();
 
             CompletableFuture<HttpResponse<String>> initialResponse = client.sendAsync(initialRequest, HttpResponse.BodyHandlers.ofString());
