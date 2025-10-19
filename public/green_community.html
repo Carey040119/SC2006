@@ -1,1 +1,42 @@
-<h1>Green Community</h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Green Community</title>
+  <style>
+    body { font-family: 'Poppins', sans-serif; background-color: #f4f8f5; margin: 0; padding: 0; }
+    .feed-container { max-width: 600px; margin: 60px auto; }
+    .post { background: white; border-radius: 15px; padding: 20px; margin-bottom: 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.1); }
+
+    /* 🌿 悬浮按钮 */
+    .add-btn {
+      position: fixed;
+      bottom: 25px;
+      right: 25px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: none;
+      background-color: #82ce64;
+      color: white;
+      font-size: 2rem;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+      transition: transform 0.2s, background-color 0.3s;
+    }
+
+    .add-btn:hover {
+      transform: scale(1.1);
+      background-color: #66b24e;
+    }
+  </style>
+</head>
+<body>
+  <div class="feed-container" id="feed">
+    <div class="post">
+      <h3>🌱 Welcome to the Green Community!</h3>
+      <p>Share your green moments with others.</p>
+    </div>
+  </div>
+</body>
+</html>
