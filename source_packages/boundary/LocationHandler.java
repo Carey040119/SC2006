@@ -119,6 +119,47 @@ public class LocationHandler implements HttpHandler {
                 try (OutputStream os = exchange.getResponseBody()) {
                     os.write(respBytes);
                 } 
+            } else if (category.equals("Green Trails")) {
+                // Handle Trails similarly
+                CompletableFuture<List<source_packages.entity.Trail>> future = CompletableFuture.supplyAsync(
+                        () -> APIController.getNearbyTrails(new GeoPoint(lat, lng), 10),
+                        WORKER
+                );
+
+                List<source_packages.entity.Trail> nearbyTrails;
+                try {
+                    nearbyTrails = future.get(GET_NEARBY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                } catch (TimeoutException te) {
+                    System.err.println("Timeout while fetching nearby trails: " + te);
+                    nearbyTrails = List.of(); // fallback to empty
+                } catch (ExecutionException ee) {
+                    System.err.println("Exception in getNearbyTrails: " + ee.getCause());
+                    ee.getCause().printStackTrace();
+                    sendError(exchange, 500, "Internal server error");
+                    return;
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    sendError(exchange, 500, "Request interrupted");
+                    return;
+                }
+
+                StringBuilder nearbyTrailsJson = new StringBuilder("[");
+                for (int i = 0; i < nearbyTrails.size(); i++) {
+                    source_packages.entity.Trail trail = nearbyTrails.get(i);
+                    double distance = new GeoPoint(lat, lng).distanceTo(trail.nearestPoint);
+                    nearbyTrailsJson.append(makeLocTrail(trail.getCoordinates(), trail.getName(), trail.getDescription(), distance, trail.nearestPoint, category));
+                    if (i < nearbyTrails.size() - 1) {
+                        nearbyTrailsJson.append(",");
+                    }
+                }
+                nearbyTrailsJson.append("]");
+                byte[] respBytes = nearbyTrailsJson.toString().getBytes();
+                exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+                exchange.sendResponseHeaders(200, respBytes.length);
+                try (
+                    OutputStream os = exchange.getResponseBody()) {
+                    os.write(respBytes);
+                }
             } else {
                 sendError(exchange, 400, "Invalid category");
             }
@@ -161,6 +202,29 @@ public class LocationHandler implements HttpHandler {
     // Helper to construct a small JSON object manually
     private String makeLoc(double lat, double lng, String title, String description, double distance, String category) {
         return String.format("{\"lat\":%.6f,\"lng\":%.6f,\"title\":\"%s\",\"description\":\"%s\", \"distance\":%.2f, \"category\":\"%s\"}", lat, lng, title, description, distance, category);
+    }
+
+    private String makeLocTrail(List<List<GeoPoint>> locations, String title, String description, double distance, GeoPoint nearestPoint, String category) {
+        StringBuilder locArray = new StringBuilder("{\"coordinates\": [");
+        for (int i = 0; i < locations.size(); i++) {
+            List<GeoPoint> segment = locations.get(i);
+            locArray.append("[");
+            for (int j = 0; j < segment.size(); j++) {
+                GeoPoint gp = segment.get(j);
+                locArray.append(String.format("{\"lat\":%.6f,\"lng\":%.6f}", gp.getLatitude(), gp.getLongitude()));
+                if (j < segment.size() - 1) {
+                    locArray.append(",");
+                }
+            }
+            locArray.append("]");
+            if (i < locations.size() - 1) {
+                locArray.append(",");
+            }
+        }
+        locArray.append("]");
+        locArray.append(",\"nearestPoint\":{\"lat\":").append(String.format("%.6f", nearestPoint.getLatitude())).append(",\"lng\":").append(String.format("%.6f", nearestPoint.getLongitude())).append("}");
+        locArray.append(",\"title\":\"").append(title).append("\",\"description\":\"").append(description).append("\",\"distance\":").append(distance).append(",\"category\":\"").append(category).append("\"}");
+        return locArray.toString();
     }
 
     private void sendError(HttpExchange exchange, int statusCode, String message) {

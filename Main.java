@@ -8,8 +8,11 @@ import source_packages.control.APIController;
 public class Main {
     public static void main(String[] args) throws IOException {
         System.out.println("Starting initialization...");
-        APIController.initAsync()
-        .thenRun(() -> System.out.println("Initialization complete!"))
+        APIController.initAsyncForGreenBuildings()
+        .thenRun(() -> System.out.println("Initialization of green buildings complete!"))
+        .exceptionally(ex -> { ex.printStackTrace(); return null; });
+        APIController.initAsyncForTrails()
+        .thenRun(() -> System.out.println("Initialization of trails complete!"))
         .exceptionally(ex -> { ex.printStackTrace(); return null; });
 
         int port = 8080;

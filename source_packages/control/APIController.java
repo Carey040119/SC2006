@@ -19,14 +19,20 @@ import java.util.concurrent.CompletableFuture;
 import source_packages.entity.GeoPoint;
 import source_packages.entity.GreenBuilding;
 import source_packages.entity.RecyclingBin;
+import source_packages.entity.Trail;
 
 
 public class APIController {
     static List<GreenBuilding> green_buildings = new ArrayList<>();
     static List<RecyclingBin> recycling_bins = recycling_bins_geo_location();
+    static List<Trail> trails = new ArrayList<>();
 
-    public static CompletableFuture<Void> initAsync() {
+    public static CompletableFuture<Void> initAsyncForGreenBuildings() {
         return CompletableFuture.runAsync(() -> green_building_geo_location());
+    }
+
+    public static CompletableFuture<Void> initAsyncForTrails() {
+        return CompletableFuture.runAsync(() -> trail_geo_location());
     }
 
     public static void green_building_geo_location() {
@@ -208,7 +214,120 @@ public class APIController {
         return bins;
     }
 
+    public static void trail_geo_location() {
+        String datasetId = "d_af948e3f29cd12bc8b0caea19ae68286";
+        String url = "https://api-open.data.gov.sg/v1/public/api/datasets/" + datasetId + "/poll-download";
 
+        HttpClient client = HttpClient.newHttpClient();
+
+        try {
+            HttpRequest initialRequest = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .build();
+            System.err.println("Fetching trail data from: " + url);
+            CompletableFuture<HttpResponse<String>> initialResponse = client.sendAsync(initialRequest, HttpResponse.BodyHandlers.ofString());
+
+            initialResponse.thenCompose(response -> {
+                if (response.statusCode() != 200 && response.statusCode() != 201) {
+                    System.err.println("Status code: " + response.statusCode());
+                    System.err.println("Response body: " + response.body());
+                    throw new RuntimeException("Failed to fetch poll-download data");
+                }
+                String body = response.body();
+
+                // Extract "code"
+                int codeIdx = body.indexOf("\"code\":");
+                int code = -1;
+                if (codeIdx != -1) {
+                    int codeStart = codeIdx + 7;
+                    int codeEnd = body.indexOf(",", codeStart);
+                    if (codeEnd == -1) codeEnd = body.length();
+                    String codeStr = body.substring(codeStart, codeEnd).replaceAll("[^0-9]", "");
+                    try { code = Integer.parseInt(codeStr); } catch (Exception e) { code = -1; }
+                }
+                if (code != 0) {
+                    // Extract "errMsg"
+                    int errIdx = body.indexOf("\"errMsg\":\"");
+                    String errMsg = "Unknown error";
+                    if (errIdx != -1) {
+                        int errStart = errIdx + 10;
+                        int errEnd = body.indexOf("\"", errStart);
+                        if (errEnd != -1) {
+                            errMsg = body.substring(errStart, errEnd);
+                        }
+                    }
+                    throw new RuntimeException(errMsg);
+                }
+
+                // Extract "url"
+                int urlIdx = body.indexOf("\"url\":\"");
+                String fetchUrl = null;
+                if (urlIdx != -1) {
+                    int urlStart = urlIdx + 7;
+                    int urlEnd = body.indexOf("\"", urlStart);
+                    if (urlEnd != -1) {
+                        fetchUrl = body.substring(urlStart, urlEnd);
+                    }
+                }
+                if (fetchUrl == null) throw new RuntimeException("No url found in response");
+
+                HttpRequest dataRequest = HttpRequest.newBuilder()
+                        .uri(URI.create(fetchUrl))
+                        .build();
+
+                return client.sendAsync(dataRequest, HttpResponse.BodyHandlers.ofString());
+            }).thenAccept(dataResponse -> {
+                if (dataResponse.statusCode() != 200) {
+                    throw new RuntimeException("Failed to fetch inner data");
+                }
+                // Add to trails list
+                String dataBody = dataResponse.body();
+                // Split features by "}," (end of each feature object)
+                String[] features = dataBody.split("\\},\\s*\\{");
+                for (int i = 0; i < features.length; i++) {
+                    String feature = features[i];
+                    // Extract properties object
+                    String properties = extractJsonValue(feature, "\"properties\"");
+                    
+                    // Extract Name field from properties
+                    String name = extractJsonValue(properties, "\"Name\"");
+                    String id = extractJsonValue(properties, "\"OBJECTID\"");
+                    String length = extractJsonValue(properties, "\"Shape_Length\"");
+                    // Extract geometry coordinates
+                    String geometry = extractJsonValue(feature, "\"geometry\"");
+                    String coordinates = extractJsonValue(geometry, "\"coordinates\"");
+                    // Parse coordinates into GeoPoint array
+                    String[] coordPairs = coordinates.split("\\],\\s*\\[");
+                    List<List<GeoPoint>> geoPointsList = new ArrayList<>();
+                    List<GeoPoint> geoPoints = new ArrayList<>();
+                    for (int j = 0; j < coordPairs.length; j++) {
+                        //count the number of [ and ] in coordPairs[j]
+                        int closeBrackets = 0;
+                        for (char c : coordPairs[j].toCharArray()) {
+                            if (c == ']') closeBrackets++;
+                        }
+                        String pairStr = coordPairs[j].replace("[", "").replace("]", "").trim();
+                        String[] lngLat = pairStr.split(",");
+                        if (lngLat.length >= 2) {
+                            double lng = Double.parseDouble(lngLat[0].trim());
+                            double lat = Double.parseDouble(lngLat[1].trim());
+                            geoPoints.add(new GeoPoint(lat, lng));
+                        }
+                        if (closeBrackets > 1) {
+                            geoPointsList.add(geoPoints);
+                            geoPoints = new ArrayList<>();
+                        }
+                    }
+                    // Create Trail object and add to trails list
+                    Trail trail = new Trail("trail_" + id, name, geoPointsList, length);
+                    trails.add(trail);
+                }
+                System.err.println("Fetched " + trails.size() + " trails.");
+            }).join();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
 
     // Helper method to extract value between markers
     private static String extractValue(String source, String thTag, String tdStart, String tdEnd) {
@@ -244,7 +363,7 @@ public class APIController {
                 valueEnd++;
             }
             if (valueEnd == -1) return "";
-            return json.substring(valueStart, valueEnd);
+            return json.substring(valueStart+1, valueEnd);
         }
         // Handle object/array value
         int braceStart = json.indexOf("{", valueStart);
@@ -252,14 +371,28 @@ public class APIController {
         if (braceStart != -1 && braceEnd != -1) {
             return json.substring(braceStart, braceEnd + 1);
         }
+        // Handle nested object/array value
         int bracketStart = json.indexOf("[", valueStart);
         int bracketEnd = json.indexOf("]", bracketStart);
         if (bracketStart != -1 && bracketEnd != -1) {
+            int numOfOpenBrackets = 1;
+            for (int i = bracketStart + 1; i < json.length(); i++) {
+                if (json.charAt(i) == '[') {
+                    numOfOpenBrackets++;
+                } else if (json.charAt(i) == ']') {
+                    numOfOpenBrackets--;
+                    if (numOfOpenBrackets == 0) {
+                        bracketEnd = i;
+                        break;
+                    }
+                }
+            }            
             return json.substring(bracketStart, bracketEnd + 1);
         }
         // Fallback: extract until next commas
         int commaEnd = json.indexOf(",", valueStart);
         if (commaEnd == -1) commaEnd = json.length();
+        if (braceEnd != -1) return json.substring(valueStart, braceEnd).trim();
         return json.substring(valueStart, commaEnd).trim();
     }
 
@@ -291,6 +424,37 @@ public class APIController {
             return nearbyBins.subList(0, maxResults);
         }
         return nearbyBins;
+    }
+
+    public static List<Trail> getNearbyTrails(GeoPoint userLocation, int maxResults) {
+        List<Trail> nearbyTrails = new ArrayList<>(trails);
+        System.err.println("Calculating distances from user location: " + userLocation);
+        // Sort nearbyTrails by distance to the shortest point in each trail
+        for (Trail trail : nearbyTrails) {
+            double minDist = Double.MAX_VALUE;
+            GeoPoint nearestPoint = null;
+            for (List<GeoPoint> segment : trail.getCoordinates()) {
+                for (GeoPoint point : segment) {
+                    double dist = userLocation.distanceTo(point);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        nearestPoint = point;
+                    }
+                }
+            }
+            trail.nearestPoint = nearestPoint;
+        }
+
+        nearbyTrails.sort((a, b) -> {
+            double da = userLocation.distanceTo(a.nearestPoint);
+            double db = userLocation.distanceTo(b.nearestPoint);
+            return Double.compare(da, db);
+        });
+        if (nearbyTrails.size() > maxResults) {
+            return nearbyTrails.subList(0, maxResults);
+        }
+
+        return nearbyTrails;
     }
 
 }

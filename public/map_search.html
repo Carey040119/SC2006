@@ -67,12 +67,19 @@
   <script>
       let map;
 let markers = [];
+let polylines = [];
 let infoWindow;
-let description = {}; // you were using this; we keep it
+let description = {};
+let anchorLatLng = null;
 
 function clearMarkers() {
   markers.forEach(m => m.setMap(null));
   markers = [];
+}
+
+function clearPolylines() {
+  polylines.forEach(p => p.setMap(null));
+  polylines = [];
 }
 
 function addMarkerForLocation(loc) {
@@ -82,78 +89,148 @@ function addMarkerForLocation(loc) {
     map,
     title: loc.title,
   });
-  // store description on marker for convenience
   marker._desc = loc.description || "";
   marker._category = loc.category || "";
+  marker._nearestPoint = loc.nearestPoint; // store nearestPoint if present
 
-  // Click opens InfoWindow and highlights card
   marker.addListener('click', () => {
     if (!infoWindow) infoWindow = new google.maps.InfoWindow();
     infoWindow.setContent(`<div style="max-width:220px"><strong>${escapeHtml(marker.getTitle())}</strong><div>${escapeHtml(marker._desc)}</div></div>`);
     infoWindow.open(map, marker);
-
-    // scroll to & highlight card
-    const card = document.querySelector(`.card[data-title="${cssEscape(marker.getTitle())}"]`);
-    if (card) {
-      document.querySelectorAll('.card').forEach(c => c.classList.remove('highlight'));
-      card.classList.add('highlight');
-      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    highlightCard(marker.getTitle());
   });
 
   markers.push(marker);
   return marker;
 }
 
-function renderCards(locations) {
-  const cardsContainer = document.querySelector('.cards');
-  cardsContainer.innerHTML = ''; // clear existing
+function addPolylineForTrail(trailObj) {
+  if (!Array.isArray(trailObj.coordinates)) return;
+  trailObj.coordinates.forEach(segment => {
+    const path = segment.map(pt => ({ lat: pt.lat, lng: pt.lng }));
+    const polyline = new google.maps.Polyline({
+      path,
+      map,
+      strokeColor: '#388e3c',
+      strokeOpacity: 0.8,
+      strokeWeight: 4
+    });
+    polylines.push(polyline);
+  });
+}
 
-  locations.forEach(loc => {
-    const card = document.createElement('article');
-    card.className = 'card';
-    // attach data attributes used for filtering and lookup
-    card.setAttribute('data-title', loc.title || '');
-    card.setAttribute('data-category', loc.category || '');
+function highlightCard(title) {
+  const card = document.querySelector(`.card[data-title="${cssEscape(title)}"]`);
+  if (card) {
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('highlight'));
+    card.classList.add('highlight');
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
 
-    card.innerHTML = `
-      <div class="card-top">
-        <div class="card-header">
-          <div class="card-title">${escapeHtml(loc.title || 'Untitled')}</div>
-          <div class="card-tag">${escapeHtml(loc.category || 'Uncategorized')}</div>
-          <div class="card-tag">Distance: ${escapeHtml(loc.distance || '-')} km</div>
-        </div>
+function createCard({ title, category, distance, description, lat, lng, nearestPoint }, isTrail = false) {
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.setAttribute('data-title', title || '');
+  card.setAttribute('data-category', category || '');
+  card.innerHTML = `
+    <div class="card-top">
+      <div class="card-header">
+        <div class="card-title">${escapeHtml(title || 'Untitled')}</div>
+        <div class="card-tag">${escapeHtml(category || 'Uncategorized')}</div>
+        <div class="card-tag">Distance: ${escapeHtml(distance || '-')} km</div>
       </div>
-      <p class="card-desc">${escapeHtml(loc.description || '')}</p>
-      <button class="more-btn" aria-label="More about ${escapeHtml(loc.title || '')}">Navigate</button>
-    `;
-    // click behavior: center map on marker and open its infoWindow
-    card.addEventListener('click', () => {
-      // find marker by title (assumes unique titles)
-      const marker = markers.find(m => m.getTitle() === loc.title);
+    </div>
+    <p class="card-desc">${escapeHtml(description || '')}</p>
+    <button class="more-btn" aria-label="More about ${escapeHtml(title || '')}">Navigate</button>
+  `;
+  card.addEventListener('click', () => {
+    if (isTrail) {
+      if (lat && lng) {
+        map.panTo({ lat, lng });
+        map.setZoom(15);
+      }
+    } else {
+      const marker = markers.find(m => m.getTitle() === title);
       if (marker) {
         map.panTo(marker.getPosition());
         map.setZoom(16);
-        google.maps.event.trigger(marker, 'click'); // open info window
+        google.maps.event.trigger(marker, 'click');
       }
-    });
-
-    // 'More' button behavior: open Google Maps directions in new tab
-    card.querySelector('.more-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      // If anchorLatLng is not set, fallback to alert
-      if (!anchorLatLng) {
-        alert(`More about ${loc.title}\n\n${loc.description}`);
-        return;
-      }
-      const origin = `${anchorLatLng.lat},${anchorLatLng.lng}`;
-      const destination = `${loc.lat},${loc.lng}`;
-      const url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=walking`;
-      window.open(url, '_blank');
-    });
-
-    cardsContainer.appendChild(card);
+    }
   });
+  card.querySelector('.more-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!anchorLatLng) {
+      alert(`More about ${title}\n\n${description}`);
+      return;
+    }
+    let destLat, destLng;
+    if (!isTrail && nearestPoint && typeof nearestPoint.lat === 'number' && typeof nearestPoint.lng === 'number') {
+      destLat = nearestPoint.lat;
+      destLng = nearestPoint.lng;
+    } else {
+      destLat = lat;
+      destLng = lng;
+    }
+    const origin = `${anchorLatLng.lat},${anchorLatLng.lng}`;
+    const destination = `${destLat},${destLng}`;
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=walking`;
+    window.open(url, '_blank');
+  });
+  return card;
+}
+
+function renderCards(locations) {
+  const cardsContainer = document.querySelector('.cards');
+  cardsContainer.innerHTML = '';
+
+  let isTrailsObj = locations && !Array.isArray(locations) && locations.coordinates;
+  let isTrailsArr = Array.isArray(locations) && locations.length > 0 && locations[0] && locations[0].coordinates;
+
+  clearMarkers();
+  clearPolylines();
+
+  if (isTrailsObj) {
+    addPolylineForTrail(locations);
+    const first = locations.nearestPoint;
+    cardsContainer.appendChild(createCard({
+      title: 'Green Trail',
+      category: locations.category || 'Green Trails',
+      distance: locations.distance || '-',
+      description: locations.description || 'Nature Way Trail',
+      lat: first.lat,
+      lng: first.lng,
+      nearestPoint: first
+    }, true));
+  } else if (isTrailsArr) {
+    locations.forEach(trail => {
+      addPolylineForTrail(trail);
+      const first = trail.nearestPoint;
+      cardsContainer.appendChild(createCard({
+        title: trail.title || 'Green Trail',
+        category: trail.category || 'Green Trails',
+        distance: trail.distance || '-',
+        description: trail.description || 'Nature Way Trail',
+        lat: first.lat,
+        lng: first.lng,
+        nearestPoint: first
+      }, true));
+    });
+  } else if (Array.isArray(locations)) {
+    locations.forEach(loc => {
+      addMarkerForLocation(loc);
+      cardsContainer.appendChild(createCard({
+        title: loc.title,
+        category: loc.category,
+        distance: loc.distance,
+        description: loc.description,
+        lat: loc.lat,
+        lng: loc.lng,
+        nearestPoint: loc.nearestPoint
+      }));
+    });
+  }
 }
 
 // Simple HTML escaping to avoid injecting raw HTML
