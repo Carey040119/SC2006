@@ -13,8 +13,8 @@ import java.util.*;
  * Replaces the need for a database.
  */
 public class GreenPhotographyDatabase {
-    // ✅ JSON file location
-    private static final String FILE_PATH = "Photo.json";
+    // ✅ Always save inside /database folder
+    private static final Path FILE_PATH = Paths.get("database", "Photo.json");
 
     // ✅ Gson instance for JSON serialization
     private static final Gson gson = new Gson();
@@ -33,12 +33,17 @@ public class GreenPhotographyDatabase {
     // ===============================
     public static synchronized List<Photo> getFeed() {
         try {
-            Path path = Paths.get(FILE_PATH);
-            if (!Files.exists(path)) {
+            // Ensure folder exists
+            if (!Files.exists(FILE_PATH.getParent())) {
+                Files.createDirectories(FILE_PATH.getParent());
+            }
+
+            // If file doesn't exist, return empty list
+            if (!Files.exists(FILE_PATH)) {
                 return new ArrayList<>();
             }
 
-            String json = Files.readString(path);
+            String json = Files.readString(FILE_PATH);
             if (json.trim().isEmpty()) {
                 return new ArrayList<>();
             }
@@ -84,8 +89,15 @@ public class GreenPhotographyDatabase {
     // 💾 Save list of photos to JSON
     // ===============================
     private static synchronized void savePhotos(List<Photo> photos) {
-        try (FileWriter writer = new FileWriter(FILE_PATH)) {
-            gson.toJson(photos, writer);
+        try {
+            // Ensure folder exists
+            if (!Files.exists(FILE_PATH.getParent())) {
+                Files.createDirectories(FILE_PATH.getParent());
+            }
+
+            try (Writer writer = Files.newBufferedWriter(FILE_PATH)) {
+                gson.toJson(photos, writer);
+            }
         } catch (IOException e) {
             e.printStackTrace();
         }

@@ -63,12 +63,10 @@ public class GreenPhotographyHandler implements HttpHandler {
             return;
         }
 
-        // 解析 multipart/form-data
         Map<String, byte[]> fileParts = new HashMap<>();
         Map<String, String> formFields = new HashMap<>();
         parseMultipartForm(exchange, fileParts, formFields);
 
-        // 当前登录用户名（或匿名）
         String username = "Anonymous";
         if (AuthController.getCurrentUser() != null) {
             username = AuthController.getCurrentUser().getName();
@@ -77,9 +75,9 @@ public class GreenPhotographyHandler implements HttpHandler {
         String caption = formFields.getOrDefault("caption", "");
         String fileName = "upload_" + System.currentTimeMillis() + ".jpg";
 
-        // ✅ 保存图片文件
-        File uploadDir = new File("uploads");
-        if (!uploadDir.exists()) uploadDir.mkdir();
+        // ✅ 修正 1：让图片保存到 public/uploads/，而不是根目录
+        File uploadDir = new File("public/uploads");
+        if (!uploadDir.exists()) uploadDir.mkdirs();
 
         if (fileParts.containsKey("image")) {
             File imageFile = new File(uploadDir, fileName);
@@ -91,8 +89,8 @@ public class GreenPhotographyHandler implements HttpHandler {
             return;
         }
 
-        // ✅ 将上传信息写入 Photo.json
-        String imageUrl = "uploads/" + fileName;
+        // ✅ 修正 2：确保 JSON 里保存的是可访问路径（即 /uploads/...）
+        String imageUrl = "/uploads/" + fileName;
         Photo newPhoto = new Photo(username, imageUrl, caption);
         GreenPhotographyDatabase.uploadPhoto(newPhoto);
 
