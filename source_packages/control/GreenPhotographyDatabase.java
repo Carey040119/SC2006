@@ -10,13 +10,13 @@ import java.util.*;
 
 /**
  * Handles saving, loading, and updating photo data in a JSON file (Photo.json).
- * Replaces the need for a database.
+ * Works as a lightweight database.
  */
 public class GreenPhotographyDatabase {
-    // ✅ Always save inside /database folder
-    private static final Path FILE_PATH = Paths.get("database", "Photo.json");
+    // ✅ JSON file location
+    private static final String FILE_PATH = "database/Photo.json";
 
-    // ✅ Gson instance for JSON serialization
+    // ✅ Gson instance
     private static final Gson gson = new Gson();
 
     // ===============================
@@ -29,21 +29,16 @@ public class GreenPhotographyDatabase {
     }
 
     // ===============================
-    // 📥 Retrieve all photos (feed)
+    // 📥 Get all photos
     // ===============================
     public static synchronized List<Photo> getFeed() {
         try {
-            // Ensure folder exists
-            if (!Files.exists(FILE_PATH.getParent())) {
-                Files.createDirectories(FILE_PATH.getParent());
-            }
-
-            // If file doesn't exist, return empty list
-            if (!Files.exists(FILE_PATH)) {
+            Path path = Paths.get(FILE_PATH);
+            if (!Files.exists(path)) {
                 return new ArrayList<>();
             }
 
-            String json = Files.readString(FILE_PATH);
+            String json = Files.readString(path);
             if (json.trim().isEmpty()) {
                 return new ArrayList<>();
             }
@@ -58,17 +53,24 @@ public class GreenPhotographyDatabase {
     }
 
     // ===============================
-    // ❤️ Like a photo by ID
+    // ❤️ Toggle Like (like / unlike)
     // ===============================
-    public static synchronized void likePhoto(String id) {
+    public static synchronized boolean toggleLike(String id, String username) {
         List<Photo> photos = getFeed();
         for (Photo p : photos) {
             if (p.getId().equals(id)) {
-                p.like();
-                break;
+                if (p.getLikedUsers().contains(username)) {
+                    p.getLikedUsers().remove(username);
+                    p.setLikes(Math.max(0, p.getLikes() - 1));
+                } else {
+                    p.getLikedUsers().add(username);
+                    p.setLikes(p.getLikes() + 1);
+                }
+                savePhotos(photos);
+                return true;
             }
         }
-        savePhotos(photos);
+        return false;
     }
 
     // ===============================
@@ -86,16 +88,53 @@ public class GreenPhotographyDatabase {
     }
 
     // ===============================
-    // 💾 Save list of photos to JSON
+    // ❌ Delete Photo (only owner)
+    // ===============================
+    public static synchronized boolean deletePhoto(String id, String username) {
+        List<Photo> photos = getFeed();
+        Iterator<Photo> iterator = photos.iterator();
+        while (iterator.hasNext()) {
+            Photo p = iterator.next();
+            if (p.getId().equals(id) && p.getUsername().equals(username)) {
+                iterator.remove();
+                savePhotos(photos);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ===============================
+    // ❌ Delete Comment (only author)
+    // ===============================
+    public static synchronized boolean deleteComment(String id, int index, String username) {
+        List<Photo> photos = getFeed();
+        for (Photo p : photos) {
+            if (p.getId().equals(id)) {
+                if (index >= 0 && index < p.getComments().size()) {
+                    String comment = p.getComments().get(index);
+                    if (comment.startsWith(username + ":")) {
+                        p.getComments().remove(index);
+                        savePhotos(photos);
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // ===============================
+    // 💾 Save list to JSON
     // ===============================
     private static synchronized void savePhotos(List<Photo> photos) {
         try {
-            // Ensure folder exists
-            if (!Files.exists(FILE_PATH.getParent())) {
-                Files.createDirectories(FILE_PATH.getParent());
+            Path dbDir = Paths.get("database");
+            if (!Files.exists(dbDir)) {
+                Files.createDirectories(dbDir);
             }
 
-            try (Writer writer = Files.newBufferedWriter(FILE_PATH)) {
+            try (FileWriter writer = new FileWriter(FILE_PATH)) {
                 gson.toJson(photos, writer);
             }
         } catch (IOException e) {

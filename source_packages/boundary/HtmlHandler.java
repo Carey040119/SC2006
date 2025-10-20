@@ -36,6 +36,28 @@ public class HtmlHandler implements HttpHandler {
             }
             return;
         }
+        if (path.startsWith("/uploads/")) {
+            Path imagePath = Paths.get("public", path);
+            if (!Files.exists(imagePath)) {
+                imagePath = Paths.get(path.substring(1));
+            }
+            if (Files.exists(imagePath)) {
+                String contentType = Files.probeContentType(imagePath);
+                exchange.getResponseHeaders().set(
+                    "Content-Type", 
+                    contentType != null ? contentType : "application/octet-stream"
+                );
+                byte[] bytes = Files.readAllBytes(imagePath);
+                exchange.sendResponseHeaders(200, bytes.length);
+                try (OutputStream os = exchange.getResponseBody()) {
+                    os.write(bytes);
+                }
+                return;
+            } else {
+                send404(exchange);
+                return;
+            }
+        }
 
         // Index page
         if (path.equals("/") || path.equals("/index.html")) {
@@ -238,11 +260,11 @@ else if (path.equals("/upload")) {
             Files.write(filePath, fileData);
 
             // 保存到 JSON
-            Photo newPhoto = new Photo();
-            newPhoto.setUsername("Carey");
-            newPhoto.setCaption(caption);
-            newPhoto.setImageUrl("/uploads/" + fileName);  // 网页上访问路径
-            GreenPhotographyDatabase.uploadPhoto(newPhoto);
+            String username = AuthController.getCurrentUser() != null
+            ? AuthController.getCurrentUser().getName()
+            : "Anonymous";
+            Photo newPhoto = new Photo(username, "/uploads/" + fileName, caption);
+
         }
 
         exchange.getResponseHeaders().set("Location", "/green_community");

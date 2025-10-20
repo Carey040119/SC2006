@@ -1,42 +1,135 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Green Community</title>
-  <style>
-    body { font-family: 'Poppins', sans-serif; background-color: #f4f8f5; margin: 0; padding: 0; }
-    .feed-container { max-width: 600px; margin: 60px auto; }
-    .post { background: white; border-radius: 15px; padding: 20px; margin-bottom: 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.1); }
+<h2>🌿 Green Community</h2>
+<p>Share your eco-friendly ideas and projects!</p>
 
-    /* 🌿 悬浮按钮 */
-    .add-btn {
-      position: fixed;
-      bottom: 25px;
-      right: 25px;
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      border: none;
-      background-color: #82ce64;
-      color: white;
-      font-size: 2rem;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
-      cursor: pointer;
-      transition: transform 0.2s, background-color 0.3s;
-    }
+<div id="photoFeed"></div>
 
-    .add-btn:hover {
-      transform: scale(1.1);
-      background-color: #66b24e;
-    }
-  </style>
-</head>
-<body>
-  <div class="feed-container" id="feed">
-    <div class="post">
-      <h3>🌱 Welcome to the Green Community!</h3>
-      <p>Share your green moments with others.</p>
-    </div>
-  </div>
-</body>
-</html>
+<script>
+let currentUsername = "";
+
+// ===============================
+// 👤 获取当前登录用户
+// ===============================
+async function fetchCurrentUser() {
+  const res = await fetch("/api/current_user");
+  const data = await res.json();
+  currentUsername = data.username || "Anonymous";
+}
+
+// ===============================
+// 📷 加载照片流（最新在上面）
+// ===============================
+async function loadPhotos() {
+  const container = document.getElementById("photoFeed");
+  container.innerHTML = "<p>Loading...</p>";
+
+  const res = await fetch("/api/photos");
+  const photos = await res.json();
+
+  if (!photos || photos.length === 0) {
+    container.innerHTML = "<p>No photos yet.</p>";
+    return;
+  }
+
+  // ✅ 最新的在上面
+  photos.sort((a, b) => b.timestamp - a.timestamp);
+
+  container.innerHTML = "";
+  photos.forEach(photo => {
+    const isOwner = photo.username === currentUsername;
+    const hasLiked = photo.likedUsers && photo.likedUsers.includes(currentUsername);
+
+    const div = document.createElement("div");
+    div.className = "photo-card";
+    div.style = "border:1px solid #ccc; border-radius:8px; margin:12px; padding:10px; background:white;";
+    div.innerHTML = `
+      <h3>${photo.username}</h3>
+      <p>${photo.caption}</p>
+      <img src="${photo.imageUrl}" alt="photo" style="max-width:100%; border-radius:8px;">
+      <div style="margin-top:8px;">
+        <button onclick="toggleLike('${photo.id}')">
+          ${hasLiked ? "💔 Unlike" : "❤️ Like"} (${photo.likes})
+        </button>
+        ${isOwner ? `<button onclick="deletePhoto('${photo.id}')">🗑️ Delete</button>` : ""}
+      </div>
+
+      <div class="comments" style="margin-top:10px;">
+        ${(photo.comments || []).map((c, i) => `
+          <p>
+            💬 ${c}
+            ${c.startsWith(currentUsername + ":")
+              ? `<button onclick="deleteComment('${photo.id}', ${i})" style="margin-left:5px;">❌</button>`
+              : ""}
+          </p>
+        `).join("")}
+      </div>
+
+      <div style="margin-top:5px;">
+        <input id="comment-${photo.id}" type="text" placeholder="Write a comment..." style="width:70%">
+        <button onclick="addComment('${photo.id}')">💬</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// ===============================
+// ❤️ 点赞/取消赞
+// ===============================
+async function toggleLike(id) {
+  await fetch("/api/photos/like", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ id })
+  });
+  loadPhotos();
+}
+
+// ===============================
+// 💬 添加评论
+// ===============================
+async function addComment(id) {
+  const input = document.getElementById(`comment-${id}`);
+  const comment = input.value.trim();
+  if (!comment) return;
+  await fetch("/api/photos/comment", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ id, comment })
+  });
+  input.value = "";
+  loadPhotos();
+}
+
+// ===============================
+// ❌ 删除照片（仅作者）
+// ===============================
+async function deletePhoto(id) {
+  await fetch("/api/photos/delete", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ id })
+  });
+  loadPhotos();
+}
+
+// ===============================
+// ❌ 删除评论（仅本人）
+// ===============================
+async function deleteComment(id, index) {
+  await fetch("/api/photos/delete_comment", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ id, index })
+  });
+  loadPhotos();
+}
+
+// ===============================
+// 🔁 初始化加载
+// ===============================
+(async function init() {
+  await fetchCurrentUser();
+  loadPhotos();
+  setInterval(loadPhotos, 10000); // 每 10 秒刷新一次
+})();
+</script>
