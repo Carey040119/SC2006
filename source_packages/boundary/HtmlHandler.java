@@ -229,68 +229,72 @@ public class HtmlHandler implements HttpHandler {
                 send404(exchange);
             }
         }
-// upload.html
-else if (path.equals("/upload")) {
-    if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-
-        // 解析 multipart/form-data
-        String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
-        if (contentType != null && contentType.contains("multipart/form-data")) {
-            String boundary = contentType.split("boundary=")[1];
-            InputStream is = exchange.getRequestBody();
-            byte[] bodyBytes = is.readAllBytes();
-            String body = new String(bodyBytes, "ISO-8859-1");
-
-            // 解析 caption
-            String caption = "";
-            if (body.contains("name=\"caption\"")) {
-                caption = body.split("name=\"caption\"")[1].split("\r\n\r\n")[1].split("\r\n")[0];
+        else if (path.equals("/upload")) {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+        
+                // 解析 multipart/form-data
+                String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+                if (contentType != null && contentType.contains("multipart/form-data")) {
+                    String boundary = contentType.split("boundary=")[1];
+                    InputStream is = exchange.getRequestBody();
+                    byte[] bodyBytes = is.readAllBytes();
+                    String body = new String(bodyBytes, "ISO-8859-1");
+        
+                    // 解析 caption
+                    String caption = "";
+                    if (body.contains("name=\"caption\"")) {
+                        caption = body.split("name=\"caption\"")[1].split("\r\n\r\n")[1].split("\r\n")[0];
+                    }
+        
+                    // 提取文件
+                    String fileName = "uploaded_" + System.currentTimeMillis() + ".jpg";
+                    String uploadsDir = "public/uploads/";
+                    Files.createDirectories(Paths.get(uploadsDir));
+        
+                    int fileStart = body.indexOf("\r\n\r\n", body.indexOf("name=\"file\"")) + 4;
+                    int fileEnd = body.indexOf(boundary, fileStart) - 6;
+                    byte[] fileData = Arrays.copyOfRange(bodyBytes, fileStart, fileEnd);
+        
+                    Path filePath = Paths.get(uploadsDir + fileName);
+                    Files.write(filePath, fileData);
+        
+                    // ✅ 获取当前登录用户名（未登录则 Anonymous）
+                    String username = AuthController.getCurrentUser() != null
+                        ? AuthController.getCurrentUser().getName()
+                        : "Anonymous";
+        
+                    // ✅ 创建并保存照片对象
+                    Photo newPhoto = new Photo(username, caption, "/uploads/" + fileName);
+                    GreenPhotographyDatabase.uploadPhoto(newPhoto);
+                }
+        
+                // 上传完成后跳转
+                exchange.getResponseHeaders().set("Location", "/green_community");
+                exchange.sendResponseHeaders(302, -1);
+                return;
+            } 
+            else {
+                // GET 请求 -> 显示上传界面
+                Path masterPath = Paths.get("public", "master.html");
+                Path contentPath = Paths.get("public", "upload.html");
+                Path navbarPath = Paths.get("public", "navbar.html");
+                if (Files.exists(masterPath) && Files.exists(contentPath)) {
+                    String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
+                    String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
+                    String navbarHtml = new String(Files.readAllBytes(navbarPath), "UTF-8");
+                    String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
+                    finalHtml = finalHtml.replace("<!--NAVBAR-->", navbarHtml);
+                    exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                    exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
+                    OutputStream os = exchange.getResponseBody();
+                    os.write(finalHtml.getBytes());
+                    os.close();
+                } else {
+                    send404(exchange);
+                }
             }
-
-            // 提取文件
-            String fileName = "uploaded_" + System.currentTimeMillis() + ".jpg";
-            String uploadsDir = "public/uploads/";
-            Files.createDirectories(Paths.get(uploadsDir));
-
-            int fileStart = body.indexOf("\r\n\r\n", body.indexOf("name=\"file\"")) + 4;
-            int fileEnd = body.indexOf(boundary, fileStart) - 6;
-            byte[] fileData = Arrays.copyOfRange(bodyBytes, fileStart, fileEnd);
-
-            Path filePath = Paths.get(uploadsDir + fileName);
-            Files.write(filePath, fileData);
-
-            // 保存到 JSON
-            String username = AuthController.getCurrentUser() != null
-            ? AuthController.getCurrentUser().getName()
-            : "Anonymous";
-            Photo newPhoto = new Photo(username, "/uploads/" + fileName, caption);
-
         }
-
-        exchange.getResponseHeaders().set("Location", "/green_community");
-        exchange.sendResponseHeaders(302, -1);
-        return;
-    } else {
-        // GET 请求 -> 显示上传界面
-        Path masterPath = Paths.get("public", "master.html");
-        Path contentPath = Paths.get("public", "upload.html");
-        Path navbarPath = Paths.get("public", "navbar.html");
-        if (Files.exists(masterPath) && Files.exists(contentPath)) {
-            String masterHtml = new String(Files.readAllBytes(masterPath), "UTF-8");
-            String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
-            String navbarHtml = new String(Files.readAllBytes(navbarPath), "UTF-8");
-            String finalHtml = masterHtml.replace("<!--CONTENT-->", contentHtml);
-            finalHtml = finalHtml.replace("<!--NAVBAR-->", navbarHtml);
-            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
-            exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
-            OutputStream os = exchange.getResponseBody();
-            os.write(finalHtml.getBytes());
-            os.close();
-        } else {
-            send404(exchange);
-        }
-    }
-}
+        
 
         // contact_us.html
         else if (path.equals("/contact_us")) {

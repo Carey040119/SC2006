@@ -93,7 +93,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         String username = getCurrentUsername();
 
         if (commentText != null && !commentText.isEmpty()) {
-            GreenPhotographyDatabase.commentPhoto(id, username + ": " + commentText);
+            GreenPhotographyDatabase.commentPhoto(id, username, commentText);
         }
 
         sendJson(exchange, 200, "{\"commented\":true}");

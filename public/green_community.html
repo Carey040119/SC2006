@@ -19,29 +19,45 @@ async function fetchCurrentUser() {
 // 📷 加载照片流（最新在上面）
 // ===============================
 async function loadPhotos() {
-  const container = document.getElementById("photoFeed");
-  container.innerHTML = "<p>Loading...</p>";
-
-  const res = await fetch("/api/photos");
-  const photos = await res.json();
-
-  if (!photos || photos.length === 0) {
-    container.innerHTML = "<p>No photos yet.</p>";
+  // 🧠 如果用户正在输入评论，就暂时不刷新
+  const active = document.activeElement;
+  if (active && active.id && active.id.startsWith("comment-")) {
+    console.log("⏸️ Skipped refresh — user is typing a comment");
     return;
   }
 
-  // ✅ 最新的在上面
+  const res = await fetch("/api/photos");
+  const photos = await res.json();
+  if (!photos || photos.length === 0) return;
+
+  const container = document.getElementById("photoFeed");
+  const existing = new Map();
+
+  // ✅ 记录已有的 DOM 元素（按 id）
+  Array.from(container.children).forEach(el => {
+    const id = el.getAttribute("data-id");
+    if (id) existing.set(id, el);
+  });
+
+  // ✅ 新列表按时间倒序
   photos.sort((a, b) => b.timestamp - a.timestamp);
 
-  container.innerHTML = "";
+  const fragment = document.createDocumentFragment();
+
   photos.forEach(photo => {
     const isOwner = photo.username === currentUsername;
     const hasLiked = photo.likedUsers && photo.likedUsers.includes(currentUsername);
+    let card = existing.get(photo.id);
 
-    const div = document.createElement("div");
-    div.className = "photo-card";
-    div.style = "border:1px solid #ccc; border-radius:8px; margin:12px; padding:10px; background:white;";
-    div.innerHTML = `
+    if (!card) {
+      // 🆕 新照片：创建新的节点
+      card = document.createElement("div");
+      card.className = "photo-card";
+      card.setAttribute("data-id", photo.id);
+      card.style = "border:1px solid #ccc; border-radius:8px; margin:12px; padding:10px; background:white;";
+    }
+
+    card.innerHTML = `
       <h3>${photo.username}</h3>
       <p>${photo.caption}</p>
       <img src="${photo.imageUrl}" alt="photo" style="max-width:100%; border-radius:8px;">
@@ -53,24 +69,39 @@ async function loadPhotos() {
       </div>
 
       <div class="comments" style="margin-top:10px;">
-        ${(photo.comments || []).map((c, i) => `
-          <p>
-            💬 ${c}
-            ${c.startsWith(currentUsername + ":")
-              ? `<button onclick="deleteComment('${photo.id}', ${i})" style="margin-left:5px;">❌</button>`
-              : ""}
-          </p>
-        `).join("")}
+        ${(photo.comments || []).map((c, i) => {
+          const safeComment = c
+            .replace(/</g, "&lt;") 
+            .replace(/>/g, "&gt;")
+            .replace(/(\r\n|\r|\n)/g, "<br>");
+          return `
+            <p>
+              💬 ${safeComment}
+              ${c.startsWith(currentUsername + ":")
+                ? `<button onclick="deleteComment('${photo.id}', ${i})" style="margin-left:5px;">❌</button>`
+                : ""}
+            </p>
+          `;
+        }).join("")
+
+        }
       </div>
 
       <div style="margin-top:5px;">
-        <input id="comment-${photo.id}" type="text" placeholder="Write a comment..." style="width:70%">
-        <button onclick="addComment('${photo.id}')">💬</button>
+          <textarea id="comment-${photo.id}" rows="2" placeholder="Write a comment..." style="width:70%; resize:vertical;"></textarea>
+          <button onclick="addComment('${photo.id}')">💬</button>
       </div>
     `;
-    container.appendChild(div);
+
+    fragment.appendChild(card);
   });
+
+  // ✅ 一次性更新整个容器
+  container.replaceChildren(fragment);
 }
+
+
+
 
 // ===============================
 // ❤️ 点赞/取消赞
@@ -129,7 +160,15 @@ async function deleteComment(id, index) {
 // ===============================
 (async function init() {
   await fetchCurrentUser();
-  loadPhotos();
-  setInterval(loadPhotos, 10000); // 每 10 秒刷新一次
+  await loadPhotos();
+
+  window.addEventListener("pageshow", async (event) => {
+    if (event.persisted || performance.getEntriesByType("navigation")[0].type === "reload") {
+      await loadPhotos(); 
+    }
+  });
+
+  setInterval(loadPhotos, 10000); 
 })();
+
 </script>
