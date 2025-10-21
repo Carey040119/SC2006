@@ -68,7 +68,7 @@ public class HtmlHandler implements HttpHandler {
                 String contentHtml = new String(Files.readAllBytes(contentPath), "UTF-8");
                 String errorMsg = "";
                 if (query != null && query.startsWith("error=")) {
-                    String error = query.substring(6); // after "error="
+                    String error = query.substring(6); 
                     errorMsg = "<div style='color:red;'>" + escapeHtml(java.net.URLDecoder.decode(error, "UTF-8")) + "</div>";
                 }
                 contentHtml = contentHtml.replace("${error}", errorMsg);
@@ -232,7 +232,6 @@ public class HtmlHandler implements HttpHandler {
         else if (path.equals("/upload")) {
             if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
         
-                // 解析 multipart/form-data
                 String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
                 if (contentType != null && contentType.contains("multipart/form-data")) {
                     String boundary = contentType.split("boundary=")[1];
@@ -240,13 +239,11 @@ public class HtmlHandler implements HttpHandler {
                     byte[] bodyBytes = is.readAllBytes();
                     String body = new String(bodyBytes, "ISO-8859-1");
         
-                    // 解析 caption
                     String caption = "";
                     if (body.contains("name=\"caption\"")) {
                         caption = body.split("name=\"caption\"")[1].split("\r\n\r\n")[1].split("\r\n")[0];
                     }
         
-                    // 提取文件
                     String fileName = "uploaded_" + System.currentTimeMillis() + ".jpg";
                     String uploadsDir = "public/uploads/";
                     Files.createDirectories(Paths.get(uploadsDir));
@@ -258,23 +255,19 @@ public class HtmlHandler implements HttpHandler {
                     Path filePath = Paths.get(uploadsDir + fileName);
                     Files.write(filePath, fileData);
         
-                    // ✅ 获取当前登录用户名（未登录则 Anonymous）
                     String username = AuthController.getCurrentUser() != null
                         ? AuthController.getCurrentUser().getName()
                         : "Anonymous";
         
-                    // ✅ 创建并保存照片对象
                     Photo newPhoto = new Photo(username, caption, "/uploads/" + fileName);
                     GreenPhotographyDatabase.uploadPhoto(newPhoto);
                 }
         
-                // 上传完成后跳转
                 exchange.getResponseHeaders().set("Location", "/green_community");
                 exchange.sendResponseHeaders(302, -1);
                 return;
             } 
             else {
-                // GET 请求 -> 显示上传界面
                 Path masterPath = Paths.get("public", "master.html");
                 Path contentPath = Paths.get("public", "upload.html");
                 Path navbarPath = Paths.get("public", "navbar.html");

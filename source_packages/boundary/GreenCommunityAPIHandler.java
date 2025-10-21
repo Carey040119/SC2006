@@ -58,22 +58,16 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         }
     }
 
-    // ===============================
-    // 📷 获取所有照片（最新在上面）
-    // ===============================
     private void handleGetPhotos(HttpExchange exchange) throws IOException {
         List<Photo> photos = GreenPhotographyDatabase.getFeed();
 
-        // ✅ 按时间倒序（最新在上面）
         photos.sort((a, b) -> Long.compare(b.getTimestamp(), a.getTimestamp()));
 
         String json = gson.toJson(photos);
         sendJson(exchange, 200, json);
     }
 
-    // ===============================
-    // ❤️ 点赞 / 取消赞
-    // ===============================
+
     private void handleLike(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
@@ -83,9 +77,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         sendJson(exchange, 200, "{\"liked\":" + liked + "}");
     }
 
-    // ===============================
-    // 💬 添加评论
-    // ===============================
+
     private void handleComment(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
@@ -99,9 +91,6 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         sendJson(exchange, 200, "{\"commented\":true}");
     }
 
-    // ===============================
-    // ❌ 删除照片（仅作者）
-    // ===============================
     private void handleDelete(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
@@ -111,9 +100,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         sendJson(exchange, 200, "{\"deleted\":" + deleted + "}");
     }
 
-    // ===============================
-    // ❌ 删除评论（仅本人）
-    // ===============================
+
     private void handleDeleteComment(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
@@ -124,18 +111,13 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         sendJson(exchange, 200, "{\"deleted\":" + deleted + "}");
     }
 
-    // ===============================
-    // 👤 当前用户信息
-    // ===============================
+
     private void handleCurrentUser(HttpExchange exchange) throws IOException {
         String username = getCurrentUsername();
         String json = "{\"username\":\"" + username + "\"}";
         sendJson(exchange, 200, json);
     }
 
-    // ===============================
-    // 🧩 辅助函数
-    // ===============================
     private String extractField(String body, String key) {
         if (body == null || key == null) return "";
         String pattern = "\"" + key + "\":";

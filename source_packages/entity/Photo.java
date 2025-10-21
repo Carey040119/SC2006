@@ -12,7 +12,6 @@ public class Photo {
     private List<String> likedUsers = new ArrayList<>();
     private List<String> comments = new ArrayList<>();
 
-    // ✅ Constructor
     public Photo(String username, String caption, String imageUrl) {
         this.id = UUID.randomUUID().toString();
         this.username = username;
@@ -22,7 +21,6 @@ public class Photo {
         this.timestamp = System.currentTimeMillis();
     }
 
-    // ✅ Getters
     public String getId() { return id; }
     public String getUsername() { return username; }
     public String getCaption() { return caption; }
@@ -32,10 +30,8 @@ public class Photo {
     public List<String> getLikedUsers() { return likedUsers; }
     public List<String> getComments() { return comments; }
 
-    // ✅ Setters
     public void setLikes(int likes) { this.likes = likes; }
 
-    // ✅ Add comment
     public void addComment(String comment) {
         comments.add(comment);
     }

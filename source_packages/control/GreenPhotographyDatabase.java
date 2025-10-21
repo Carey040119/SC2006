@@ -32,9 +32,6 @@ public class GreenPhotographyDatabase {
         }
     }
 
-    // ===============================
-    // 📤 Upload new photo
-    // ===============================
     public static synchronized void uploadPhoto(Photo photo) {
         List<Photo> photos = getFeed();
         photos.add(photo);
@@ -42,9 +39,6 @@ public class GreenPhotographyDatabase {
         System.out.println("🟢 Uploaded: " + photo.getUsername() + " — " + photo.getCaption());
     }
 
-    // ===============================
-    // 📥 Get all photos (latest first)
-    // ===============================
     public static synchronized List<Photo> getFeed() {
         try {
             Path path = Paths.get(FILE_PATH);
@@ -65,9 +59,6 @@ public class GreenPhotographyDatabase {
         }
     }
 
-    // ===============================
-    // ❤️ Toggle Like (like / unlike)
-    // ===============================
     public static synchronized boolean toggleLike(String id, String username) {
         List<Photo> photos = getFeed();
         for (Photo p : photos) {
@@ -88,9 +79,6 @@ public class GreenPhotographyDatabase {
         return false;
     }
 
-    // ===============================
-    // 💬 Add a comment
-    // ===============================
     public static synchronized void commentPhoto(String id, String username, String comment) {
         List<Photo> photos = getFeed();
         for (Photo p : photos) {
@@ -103,9 +91,6 @@ public class GreenPhotographyDatabase {
         System.out.println("💬 " + username + " commented on " + id);
     }
 
-    // ===============================
-    // ❌ Delete Photo (only owner)
-    // ===============================
     public static synchronized boolean deletePhoto(String id, String username) {
         List<Photo> photos = getFeed();
         Iterator<Photo> iterator = photos.iterator();
@@ -121,9 +106,6 @@ public class GreenPhotographyDatabase {
         return false;
     }
 
-    // ===============================
-    // ❌ Delete Comment (only author)
-    // ===============================
     public static synchronized boolean deleteComment(String id, int index, String username) {
         List<Photo> photos = getFeed();
         for (Photo p : photos) {
@@ -142,9 +124,6 @@ public class GreenPhotographyDatabase {
         return false;
     }
 
-    // ===============================
-    // 💾 Save list to JSON
-    // ===============================
     private static synchronized void savePhotos(List<Photo> photos) {
         try {
             Path dbDir = Paths.get("database");

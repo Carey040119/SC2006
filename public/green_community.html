@@ -1,7 +1,6 @@
 <h2>🌿 Green Community</h2>
 <p>Share your eco-friendly ideas and projects!</p>
 
-<!-- ✅ 排序控制按钮和弹窗 -->
 <div style="position: fixed; top: 120px; right: 30px; z-index: 999;">
   <button id="filterButton" style="background-color: #7bd389; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer;">
     ⚙️ Filter
@@ -35,22 +34,16 @@
 
 <script>
 let currentUsername = "";
-let sortOption = "latest"; // 🧭 当前排序选项
+let sortOption = "latest"; 
 
-// ===============================
-// 👤 获取当前登录用户
-// ===============================
 async function fetchCurrentUser() {
   const res = await fetch("/api/current_user");
   const data = await res.json();
   currentUsername = data.username || "Anonymous";
 }
 
-// ===============================
-// 📷 加载照片流（支持排序）
-// ===============================
+
 async function loadPhotos() {
-  // 🧠 如果用户正在输入评论，就暂时不刷新
   const active = document.activeElement;
   if (active && active.id && active.id.startsWith("comment-")) {
     console.log("⏸️ Skipped refresh — user is typing a comment");
@@ -61,13 +54,13 @@ async function loadPhotos() {
   let photos = await res.json();
   if (!photos || photos.length === 0) return;
 
-  // ✅ 应用排序选项
+ 
   if (sortOption === "likes") {
     photos.sort((a, b) => b.likes - a.likes);
   } else if (sortOption === "mine") {
     photos = photos.filter(p => p.username === currentUsername);
   } else {
-    photos.sort((a, b) => b.timestamp - a.timestamp); // 最新在上面
+    photos.sort((a, b) => b.timestamp - a.timestamp);
   }
 
   const container = document.getElementById("photoFeed");
@@ -132,9 +125,7 @@ async function loadPhotos() {
   container.replaceChildren(fragment);
 }
 
-// ===============================
-// ❤️ 点赞/取消赞
-// ===============================
+
 async function toggleLike(id) {
   await fetch("/api/photos/like", {
     method: "POST",
@@ -144,9 +135,7 @@ async function toggleLike(id) {
   loadPhotos();
 }
 
-// ===============================
-// 💬 添加评论
-// ===============================
+
 async function addComment(id) {
   const input = document.getElementById(`comment-${id}`);
   const comment = input.value.trim();
@@ -160,9 +149,7 @@ async function addComment(id) {
   loadPhotos();
 }
 
-// ===============================
-// ❌ 删除照片（仅作者）
-// ===============================
+
 async function deletePhoto(id) {
   await fetch("/api/photos/delete", {
     method: "POST",
@@ -172,9 +159,7 @@ async function deletePhoto(id) {
   loadPhotos();
 }
 
-// ===============================
-// ❌ 删除评论（仅本人）
-// ===============================
+
 async function deleteComment(id, index) {
   await fetch("/api/photos/delete_comment", {
     method: "POST",
@@ -184,9 +169,7 @@ async function deleteComment(id, index) {
   loadPhotos();
 }
 
-// ===============================
-// ⚙️ 排序窗口控制
-// ===============================
+
 document.getElementById("filterButton").addEventListener("click", () => {
   const win = document.getElementById("filterWindow");
   win.style.display = win.style.display === "block" ? "none" : "block";
@@ -204,9 +187,7 @@ document.querySelectorAll("input[name='sortOption']").forEach(opt => {
   });
 });
 
-// ===============================
-// 🔁 初始化加载
-// ===============================
+
 (async function init() {
   await fetchCurrentUser();
   await loadPhotos();
