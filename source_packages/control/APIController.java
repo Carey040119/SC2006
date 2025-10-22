@@ -40,12 +40,12 @@ public class APIController {
         String url = "https://api-open.data.gov.sg/v1/public/api/datasets/" + datasetId + "/poll-download";
         System.err.println("Fetching green building data from: " + url);
         HttpClient client = HttpClient.newHttpClient();
+        boolean apiSuccess = false;
         try {
             HttpRequest initialRequest = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .timeout(java.time.Duration.ofSeconds(20)) // Add timeout
+                    .timeout(java.time.Duration.ofSeconds(20))
                     .build();
-
             CompletableFuture<HttpResponse<String>> initialResponse = client.sendAsync(initialRequest, HttpResponse.BodyHandlers.ofString());
             initialResponse
                 .whenComplete((resp, ex) -> {
@@ -57,13 +57,11 @@ public class APIController {
                 })
                 .thenCompose((HttpResponse<String> response) -> {
                     System.err.println("Processing initial response...");
-                    // Accept both 200 and 201 as successful responses
                     if (response.statusCode() != 200 && response.statusCode() != 201) {
                         System.out.println("Status code: " + response.statusCode());
                         System.out.println("Response body: " + response.body());
                         throw new RuntimeException("Failed to fetch poll-download data");
                     }
-                    
                     String body = response.body();
                     if (!body.contains("\"code\":0")) {
                         int errMsgStart = body.indexOf("\"errMsg\":\"") + 10;
@@ -71,15 +69,13 @@ public class APIController {
                         String errMsg = body.substring(errMsgStart, errMsgEnd);
                         throw new RuntimeException(errMsg);
                     }
-
                     int urlStart = body.indexOf("\"url\":\"") + 7;
                     int urlEnd = body.indexOf("\"", urlStart);
                     String fetchUrl = body.substring(urlStart, urlEnd);
-
                     HttpRequest dataRequest = HttpRequest.newBuilder()
                             .uri(URI.create(fetchUrl))
+                            .timeout(java.time.Duration.ofSeconds(20))
                             .build();
-
                     return client.sendAsync(dataRequest, HttpResponse.BodyHandlers.ofString());
                 })
                 .thenAccept(dataResponse -> {
@@ -87,39 +83,55 @@ public class APIController {
                         throw new RuntimeException("Failed to fetch inner data");
                     }
                     String dataBody = dataResponse.body();
-                    
-
-                    // Split features by "}," (end of each feature object)
                     String[] features = dataBody.split("\\},\\s*\\{");
-
                     for (int i = 0; i < features.length; i++) {
                         String feature = features[i];
-                        // Extract properties object
                         String properties = extractJsonValue(feature, "\"properties\"");
-                        // Extract Description field from properties
                         String desc = extractJsonValue(properties, "\"Description\"");
-                        // Extract building name from Description HTML table
                         String buildingName = extractValue(desc, "<th>NAME<\\/th>", "<td>", "<\\/td>");
-                        // Extract award
                         String award = extractValue(desc, "<th>AWARD<\\/th>", "<td>", "<\\/td>");
-                        // Extract Postal Code
                         String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
-                        // Extract geometry coordinates
                         String geometry = extractJsonValue(feature, "\"geometry\"");
                         String coordinates = extractJsonValue(geometry, "\"coordinates\"");
-                        // add to green_buildings list
                         green_buildings.add(new GreenBuilding(buildingName, postalCode, award, coordinates));
                     }
                     System.err.println("Fetched " + green_buildings.size() + " green buildings.");
                 })
                 .exceptionally(ex -> {
                     System.err.println("Exception in async chain: " + ex);
-                    ex.printStackTrace();
                     return null;
                 })
                 .join();
+            apiSuccess = true;
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("API request failed or timed out. Falling back to GreenMarkBuildingsGEOJSON.geojson.");
+        }
+        if (!apiSuccess || green_buildings.isEmpty()) {
+            try {
+                String geojsonPath = "database/GreenMarkBuildingsGEOJSON.geojson";
+                StringBuilder sb = new StringBuilder();
+                try (Scanner scanner = new Scanner(new java.io.File(geojsonPath))) {
+                    while (scanner.hasNextLine()) {
+                        sb.append(scanner.nextLine());
+                    }
+                }
+                String geojson = sb.toString();
+                String[] features = geojson.split("\"type\"\s*:\s*\"Feature\"");
+                for (int i = 1; i < features.length; i++) {
+                    String feature = features[i];
+                    String properties = extractJsonValue(feature, "\"properties\"");
+                    String desc = extractJsonValue(properties, "\"Description\"");
+                    String buildingName = extractValue(desc, "<th>NAME<\\/th>", "<td>", "<\\/td>");
+                    String award = extractValue(desc, "<th>AWARD<\\/th>", "<td>", "<\\/td>");
+                    String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
+                    String geometry = extractJsonValue(feature, "\"geometry\"");
+                    String coordinates = extractJsonValue(geometry, "\"coordinates\"");
+                    green_buildings.add(new GreenBuilding(buildingName, postalCode, award, coordinates));
+                }
+                System.err.println("Loaded " + green_buildings.size() + " green buildings from GreenMarkBuildingsGEOJSON.geojson.");
+            } catch (Exception e) {
+                System.err.println("Failed to load GreenMarkBuildingsGEOJSON.geojson: " + e);
+            }
         }
     }
 
@@ -217,16 +229,15 @@ public class APIController {
     public static void trail_geo_location() {
         String datasetId = "d_af948e3f29cd12bc8b0caea19ae68286";
         String url = "https://api-open.data.gov.sg/v1/public/api/datasets/" + datasetId + "/poll-download";
-
         HttpClient client = HttpClient.newHttpClient();
-
+        boolean apiSuccess = false;
         try {
             HttpRequest initialRequest = HttpRequest.newBuilder()
                     .uri(URI.create(url))
+                    .timeout(java.time.Duration.ofSeconds(20))
                     .build();
             System.err.println("Fetching trail data from: " + url);
             CompletableFuture<HttpResponse<String>> initialResponse = client.sendAsync(initialRequest, HttpResponse.BodyHandlers.ofString());
-
             initialResponse.thenCompose(response -> {
                 if (response.statusCode() != 200 && response.statusCode() != 201) {
                     System.err.println("Status code: " + response.statusCode());
@@ -234,8 +245,6 @@ public class APIController {
                     throw new RuntimeException("Failed to fetch poll-download data");
                 }
                 String body = response.body();
-
-                // Extract "code"
                 int codeIdx = body.indexOf("\"code\":");
                 int code = -1;
                 if (codeIdx != -1) {
@@ -246,7 +255,6 @@ public class APIController {
                     try { code = Integer.parseInt(codeStr); } catch (Exception e) { code = -1; }
                 }
                 if (code != 0) {
-                    // Extract "errMsg"
                     int errIdx = body.indexOf("\"errMsg\":\"");
                     String errMsg = "Unknown error";
                     if (errIdx != -1) {
@@ -258,8 +266,6 @@ public class APIController {
                     }
                     throw new RuntimeException(errMsg);
                 }
-
-                // Extract "url"
                 int urlIdx = body.indexOf("\"url\":\"");
                 String fetchUrl = null;
                 if (urlIdx != -1) {
@@ -270,38 +276,29 @@ public class APIController {
                     }
                 }
                 if (fetchUrl == null) throw new RuntimeException("No url found in response");
-
                 HttpRequest dataRequest = HttpRequest.newBuilder()
                         .uri(URI.create(fetchUrl))
+                        .timeout(java.time.Duration.ofSeconds(20))
                         .build();
-
                 return client.sendAsync(dataRequest, HttpResponse.BodyHandlers.ofString());
             }).thenAccept(dataResponse -> {
                 if (dataResponse.statusCode() != 200) {
                     throw new RuntimeException("Failed to fetch inner data");
                 }
-                // Add to trails list
                 String dataBody = dataResponse.body();
-                // Split features by "}," (end of each feature object)
                 String[] features = dataBody.split("\\},\\s*\\{");
                 for (int i = 0; i < features.length; i++) {
                     String feature = features[i];
-                    // Extract properties object
                     String properties = extractJsonValue(feature, "\"properties\"");
-                    
-                    // Extract Name field from properties
                     String name = extractJsonValue(properties, "\"Name\"");
                     String id = extractJsonValue(properties, "\"OBJECTID\"");
                     String length = extractJsonValue(properties, "\"Shape_Length\"");
-                    // Extract geometry coordinates
                     String geometry = extractJsonValue(feature, "\"geometry\"");
                     String coordinates = extractJsonValue(geometry, "\"coordinates\"");
-                    // Parse coordinates into GeoPoint array
                     String[] coordPairs = coordinates.split("\\],\\s*\\[");
                     List<List<GeoPoint>> geoPointsList = new ArrayList<>();
                     List<GeoPoint> geoPoints = new ArrayList<>();
                     for (int j = 0; j < coordPairs.length; j++) {
-                        //count the number of [ and ] in coordPairs[j]
                         int closeBrackets = 0;
                         for (char c : coordPairs[j].toCharArray()) {
                             if (c == ']') closeBrackets++;
@@ -318,14 +315,51 @@ public class APIController {
                             geoPoints = new ArrayList<>();
                         }
                     }
-                    // Create Trail object and add to trails list
                     Trail trail = new Trail("trail_" + id, name, geoPointsList, length);
                     trails.add(trail);
                 }
                 System.err.println("Fetched " + trails.size() + " trails.");
+            }).exceptionally(ex -> {
+                System.err.println("Exception in async chain: " + ex);
+                return null;
             }).join();
+            apiSuccess = true;
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("API request failed or timed out. Falling back to NatureWays.geojson.");
+        }
+        if (!apiSuccess || trails.isEmpty()) {
+            try {
+                String geojsonPath = "database/NatureWays.geojson";
+                StringBuilder sb = new StringBuilder();
+                try (Scanner scanner = new Scanner(new java.io.File(geojsonPath))) {
+                    while (scanner.hasNextLine()) {
+                        sb.append(scanner.nextLine());
+                    }
+                }
+                String geojson = sb.toString();
+                String[] features = geojson.split("\"type\"\s*:\s*\"Feature\"");
+                for (int i = 1; i < features.length; i++) {
+                    String feature = features[i];
+                    String coordsStr = extractJsonValue(feature, "\"coordinates\"");
+                    String name = extractJsonValue(feature, "\"Name\"");
+                    String id = extractJsonValue(feature, "\"OBJECTID\"");
+                    String length = extractJsonValue(feature, "\"Shape_Length\"");
+                    String[] coordPairs = coordsStr.replace("[", "").replace("]", "").split(",");
+                    List<List<GeoPoint>> geoPointsList = new ArrayList<>();
+                    List<GeoPoint> geoPoints = new ArrayList<>();
+                    for (int j = 0; j < coordPairs.length - 1; j += 2) {
+                        double lng = Double.parseDouble(coordPairs[j].trim());
+                        double lat = Double.parseDouble(coordPairs[j + 1].trim());
+                        geoPoints.add(new GeoPoint(lat, lng));
+                    }
+                    geoPointsList.add(geoPoints);
+                    Trail trail = new Trail("trail_" + id, name, geoPointsList, length);
+                    trails.add(trail);
+                }
+                System.err.println("Loaded " + trails.size() + " trails from NatureWays.geojson.");
+            } catch (Exception e) {
+                System.err.println("Failed to load NatureWays.geojson: " + e);
+            }
         }
     }
 
