@@ -12,8 +12,14 @@
 
     <label for="password">Password</label>
     <input type="password" id="password" name="password" placeholder="Enter password" required>
+    <div style="margin: 0.5em 0 1em 0;">
+        <input type="checkbox" id="showLoginPassword"> <span>Show Password</span>
+    </div>
 
     <button type="submit">Login</button>
+    <div style="margin-top: 1em;">
+        <a href="/forget_password" style="color: #007bff; text-decoration: underline; font-size: 0.95em;">Forgot Password?</a>
+    </div>
 </form>
 
 <form id="registerForm" action="/register" method="post" style="display:none;">
@@ -25,6 +31,9 @@
     <input type="password" id="reg_password" name="password" placeholder="Enter password" required>
     <label for="reg_confirm_password">Re-enter Password</label>
     <input type="password" id="reg_confirm_password" name="confirm_password" placeholder="Re-enter password" required>
+    <div style="margin: 0.5em 0 1em 0;">
+        <input type="checkbox" id="showRegisterPassword"> <span>Show Password</span>
+    </div>
     <button type="submit">Register</button>
 </form>
 
@@ -53,4 +62,21 @@
     if (!errorMsg.textContent.trim() || errorMsg.textContent.trim().includes('{error}')) {
         errorMsg.style.display = 'none';
     }
+
+    // Show Password checkbox logic for login form
+    const showLoginPassword = document.getElementById('showLoginPassword');
+    const loginPassword = document.getElementById('password');
+    showLoginPassword.addEventListener('change', function() {
+        loginPassword.type = showLoginPassword.checked ? 'text' : 'password';
+    });
+
+    // Show Password checkbox logic for register form
+    const showRegisterPassword = document.getElementById('showRegisterPassword');
+    const regPassword = document.getElementById('reg_password');
+    const regConfirmPassword = document.getElementById('reg_confirm_password');
+    showRegisterPassword.addEventListener('change', function() {
+        const type = showRegisterPassword.checked ? 'text' : 'password';
+        regPassword.type = type;
+        regConfirmPassword.type = type;
+    });
 </script>

@@ -75,6 +75,9 @@ main {
     margin-bottom: 18px;
 }
 
+#errorMsg {
+    color : red;
+}
 /* allow big white space like screenshot */
 .spacer {
     height: 20vh; 

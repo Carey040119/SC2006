@@ -71,4 +71,17 @@ public class UserDatabaseController {
         updateDB(userList);
         return true;
     }
+
+    public static boolean updateUserPassword(String userId, String newPasswordHash) {
+        for (User user : userList) {
+            if (user.getUserId().equals(userId)) {
+                User updatedUser = new User(user.getUserId(), user.getName(), user.getEmail(), newPasswordHash);
+                userList.remove(user);
+                userList.add(updatedUser);
+                updateDB(userList);
+                return true;
+            }
+        }
+        return false;
+    }
 }
