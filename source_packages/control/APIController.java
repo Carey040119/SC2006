@@ -135,50 +135,6 @@ public class APIController {
         }
     }
 
-    // // get green building from GreenMarkBuildings.csv
-    // private static List<GreenBuilding> getGreenBuildingFromCSV() {
-    //     String csvFile = "database/GreenMarkBuildings.csv";
-    //     List<GreenBuilding> greenBuildings = new ArrayList<>();
-
-    //     try (Scanner scanner = new Scanner(new URL("file:" + csvFile).openStream())) {
-    //         // Skip header line
-    //         if (scanner.hasNextLine()) {
-    //             scanner.nextLine();
-    //         }
-    //         while (scanner.hasNextLine()) {
-    //             String line = scanner.nextLine();
-    //             // take care of commas within quotes
-    //             String[] parts = line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
-    //             if (parts.length >= 5) {
-    //                 String name = parts[1].trim(); // Project_Name
-    //                 // remove starting and ending quotes from name if any
-    //                 name = name.replaceAll("^\"|\"$", "");
-    //                 String address = parts[2].trim(); // Postal_Code
-    //                 String rating = parts[3].trim(); // Rating
-    //                 Date certification = parseDate(parts[11].trim()); // Certification_Date (DD/MM/YYYY)
-    //                 Date expiryDate = parseDate(parts[12].trim()); // Expiry_Date (DD/MM/YYYY)
-    //                 String type = parts[13].trim(); // Project_Type
-    //                 Float GFA = parts[14].isEmpty() ? 0 : Float.parseFloat(parts[14].trim()); // GFA (sqm)
-
-    //                 GreenBuilding gb = new GreenBuilding(name, address, rating, certification, expiryDate, type, GFA);
-    //                 greenBuildings.add(gb);
-    //             }
-    //         }
-    //         System.err.println("Loaded " + greenBuildings.size() + " green buildings from CSV.");
-    //     } catch (IOException e) {
-    //         e.printStackTrace();
-    //     }
-    //     return greenBuildings;
-    // }
-
-    // private static Date parseDate(String trim) {
-    //     SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
-    //     try {
-    //         return sdf.parse(trim);
-    //     } catch (ParseException e) {
-    //         return null;
-    //     }
-    // }
 
     public static List<RecyclingBin> recycling_bins_geo_location() {
         List<RecyclingBin> bins = new ArrayList<>();
@@ -207,6 +163,7 @@ public class APIController {
                 }
 
                 // Extract Description field from properties
+                String id = extractJsonValue(feature, "\"Name\"");
                 String descTable = extractJsonValue(feature, "\"Description\"");
                 // Extract NAME, ADDRESSBLOCKHOUSENUMBER, ADDRESSSTREETNAME, DESCRIPTION, ADDRESSPOSTALCODE from HTML table
                 String name = extractValue(descTable, "<th>NAME<\\/th>", "<td>", "<\\/td>");
@@ -216,7 +173,7 @@ public class APIController {
                 String postal = extractValue(descTable, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
                 String address = (block + " " + street).trim();
                 GeoPoint location = new GeoPoint(lat, lng);
-                RecyclingBin bin = new RecyclingBin(name, address, postal, description, location);
+                RecyclingBin bin = new RecyclingBin(id, name, address, postal, description, location);
                 bins.add(bin);
             }
             System.err.println("Loaded " + bins.size() + " recycling bins from GeoJSON.");

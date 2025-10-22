@@ -1,13 +1,15 @@
 package source_packages.entity;
 
 public class RecyclingBin {
+    private String id;
     private String name;
     private GeoPoint location;
     private String address;
     private String postalCode;
     private String description;
 
-    public RecyclingBin(String name, String address, String postalCode, String description, GeoPoint location) {
+    public RecyclingBin(String id, String name, String address, String postalCode, String description, GeoPoint location) {
+        this.id = id;
         this.name = name;
         this.address = address;
         this.postalCode = postalCode;
@@ -33,5 +35,9 @@ public class RecyclingBin {
     }
     public String getAddress() {
         return address;
+    }
+    
+    public String getId() {
+        return id;
     }
 }
