@@ -242,7 +242,7 @@ button:hover {
 .card-title {
     font-size:20px; font-weight:700; overflow:hidden; text-overflow:ellipsis;
 }
-.more-btn {
+.btn {
     background:var(--green);
     color:white;
     padding:8px 14px;
@@ -255,6 +255,11 @@ button:hover {
     margin: 10px 0px 0px 0px;
     width: 40%;
 }
+.btn-row {
+    display: flex;
+    justify-content: space-around;
+}
+
 .card-tag {
     display:inline-block;
     margin-top:10px;

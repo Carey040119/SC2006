@@ -1,165 +1,294 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: 'Poppins', 'Helvetica Neue', sans-serif;
-    }
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', 'Helvetica Neue', sans-serif;
+  }
 
-    body {
-      background-color: #f4f8f5;
-      color: #333;
-    }
+  body {
+    background-color: #f4f8f5;
+    color: #333;
+  }
 
-    .app-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 15px 20px;
-      border-bottom: 1px solid #e2e2e2;
-      background-color: white;
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
-    }
+  .app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 20px;
+    border-bottom: 1px solid #e2e2e2;
+    background-color: white;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+  }
 
-    .brand {
-      font-weight: bold;
-      font-size: 1.2rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+  .brand {
+    font-weight: bold;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
 
-    .profile-icon {
-      text-decoration: none;
-      font-size: 1.5rem;
-      color: #555;
-    }
+  .profile-icon {
+    text-decoration: none;
+    font-size: 1.5rem;
+    color: #555;
+  }
 
-    /* Main Profile Section */
-    .profile-container {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 60px 15px; /* slightly more space for centering effect */
-      min-height: 80vh;
-    }
+  /* Main Profile Section */
+  .profile-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 60px 15px; /* slightly more space for centering effect */
+    min-height: 60vh;
+  }
 
-    .profile-card {
-      position: absolute;       
-      top: 50%;                 
-      left: 50%;                
-      transform: translate(-50%, -50%); 
-      background-color: white;
-      padding: 40px 30px;
-      border-radius: 22px;
-      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
-      text-align: center;
-      width: 100%;
-      max-width: 400px;
-    }
+  .profile-card {
+    position: absolute;       
+    top: 50%;                 
+    left: 50%;                
+    transform: translate(-50%, -50%); 
+    background-color: white;
+    padding: 40px 30px;
+    border-radius: 22px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+    text-align: center;
+    width: 100%;
+    max-width: 400px;
+  }
 
-    .avatar {
-      width: 100px;
-      height: 100px;
-      border-radius: 50%;
-      position: absolute;
-      top: -50px; /* move upward */
-      left: 50%;
-      transform: translateX(-50%);
-      box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
-      background-color: white;
-      padding: 5px;
-    }
+  .avatar {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    position: absolute;
+    top: -50px; /* move upward */
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
+    background-color: white;
+    padding: 5px;
+  }
 
-    .profile-card h2 {
-      font-size: 1.8rem;
-      margin-top: 60px; /* space under floating image */
-      margin-bottom: 10px;
-      color: #2e7d32;
-      font-weight: 600;
-    }
+  .profile-card h2 {
+    font-size: 1.8rem;
+    margin-top: 60px; /* space under floating image */
+    margin-bottom: 10px;
+    color: #2e7d32;
+    font-weight: 600;
+  }
 
-    .profile-card p {
-      margin: 8px 0;
-      font-size: 1rem;
-      color: #444;
-      font-weight: 400;
-    }
+  .profile-card p {
+    margin: 8px 0;
+    font-size: 1rem;
+    color: #444;
+    font-weight: 400;
+  }
 
-    .profile-card strong {
-      color: #222;
-      font-weight: 500;
-    }
+  .profile-card strong {
+    color: #222;
+    font-weight: 500;
+  }
 
-    /* Logout button */
-    button {
-      width: 100%;
-      background-color: #82ce64;
-      color: white;
-      border: none;
-      padding: 12px 20px;
-      font-size: 1rem;
-      border-radius: 12px;
-      margin-top: 25px;
-      cursor: pointer;
-      transition: background 0.3s ease, transform 0.1s ease;
-      font-weight: 500;
-      letter-spacing: 0.3px;
-    }
+  /* Logout button */
+  button {
+    width: 100%;
+    background-color: #82ce64;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    font-size: 1rem;
+    border-radius: 12px;
+    margin-top: 25px;
+    cursor: pointer;
+    transition: background 0.3s ease, transform 0.1s ease;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
 
-    button:hover {
-      background-color: #66b24e;
-    }
+  button:hover {
+    background-color: #66b24e;
+  }
 
-    button:active {
-      transform: scale(0.98);
-    }
+  button:active {
+    transform: scale(0.98);
+  }
 
-    /* Footer */
-    .footer {
-      text-align: center;
-      padding: 15px;
-      font-size: 0.9rem;
-      color: #777;
-      background-color: transparent;
-    }
-  </style>
-</head>
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 15px;
+    font-size: 0.9rem;
+    color: #777;
+    background-color: transparent;
+  }
+</style>
 
-<body>
-  <div class="app">
+<div class="app">
 
-    <main class="profile-container">
-      <div class="profile-card">
-        <img src="https://cdn-icons-png.flaticon.com/512/1077/1077012.png" class="avatar" alt="User Avatar">
+  <main class="profile-container">
+    <div class="profile-card">
+      <img src="https://cdn-icons-png.flaticon.com/512/1077/1077012.png" class="avatar" alt="User Avatar">
 
-        <h2>Welcome, <span id="username">${username}</span>!</h2>
-        <p><strong>Email:</strong> <span id="email">${email}</span></p>
-        <p><strong>Password:</strong> <span id="password">${password}</span></p>        
+      <h2>Welcome, <span id="username">${username}</span>!</h2>
+      <p><strong>Email:</strong> <span id="email">${email}</span></p>
+      <p><strong>Password:</strong> <span id="password">${password}</span></p>        
 
-        <button id="logoutBtn">Logout</button>
+      <button id="logoutBtn">Logout</button>
+    </div>
+  </main>
+  <div style="max-width:400px;">
+    <h3 style="margin-bottom:10px;">Saved Places</h3>
+    <div class="collapsible-section">
+      <button type="button" class="collapsible" id="green-buildings-btn">Green Buildings (0)</button>
+      <div id="saved-green-buildings" class="content" style="display:none;padding:10px 0 10px 20px;">
+          <!-- insert saved green buildings here -->
       </div>
-    </main>
-
-    <footer class="footer">
-      <p>🌱 Building a Greener Future Together</p>
-    </footer>
+    </div>
+    <div class="collapsible-section">
+      <button type="button" class="collapsible" id="recycling-bins-btn">Recycling Bins (0)</button>
+      <div id="saved-recycling-bins" class="content" style="display:none;padding:10px 0 10px 20px;">
+        <!-- insert saved recycling bins here -->
+      </div>
+    </div>
+    <div class="collapsible-section">
+      <button type="button" class="collapsible" id="green-trails-btn">Green Trails (0)</button>
+      <div id="saved-green-trails" class="content" style="display:none;padding:10px 0 10px 20px;">
+          <!-- insert saved green trails here -->
+      </div>
+    </div>
   </div>
 
-  <script>
-    document.getElementById('logoutBtn').addEventListener('click', function() {
-      const confirmLogout = confirm("Are you sure you want to log out?");
-      if (confirmLogout) {
-        window.location.href = '/logout';
+  <footer class="footer">
+    <p>🌱 Building a Greener Future Together</p>
+  </footer>
+</div>
+
+<script>
+  document.getElementById('logoutBtn').addEventListener('click', function() {
+    const confirmLogout = confirm("Are you sure you want to log out?");
+    if (confirmLogout) {
+      window.location.href = '/logout';
+    }
+  });
+
+  // Collapsible logic
+  document.querySelectorAll('.collapsible').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      this.classList.toggle('active');
+      var content = this.nextElementSibling;
+      if (content.style.display === "block") {
+        content.style.display = "none";
+      } else {
+        content.style.display = "block";
       }
     });
-  </script>
-</body>
+  });
+
+  // Fetch saved places from backend and render them
+  function fetchAndRenderSavedPlaces() {
+    fetch('/locations/get_saved_places', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    })
+    .then(response => response.json())
+    .then(data => {
+      // Set button counts
+      document.getElementById('green-buildings-btn').textContent = `Green Buildings (${(data.green_buildings && data.green_buildings.length) || 0})`;
+      document.getElementById('recycling-bins-btn').textContent = `Recycling Bins (${(data.recycling_bins && data.recycling_bins.length) || 0})`;
+      document.getElementById('green-trails-btn').textContent = `Green Trails (${(data.green_trails && data.green_trails.length) || 0})`;
+      // Render places
+      renderSavedPlaces('saved-green-buildings', data.green_buildings);
+      renderSavedPlaces('saved-recycling-bins', data.recycling_bins);
+      renderSavedPlaces('saved-green-trails', data.green_trails);
+    })
+    .catch(err => {
+      document.getElementById('saved-green-buildings').innerHTML = 'Error loading saved places';
+      document.getElementById('saved-recycling-bins').innerHTML = 'Error loading saved places';
+      document.getElementById('saved-green-trails').innerHTML = 'Error loading saved places';
+    });
+  }
+
+  function renderSavedPlaces(elementId, places) {
+    if (!places || places.length === 0) {
+      document.getElementById(elementId).innerHTML = 'No saved places';
+      return;
+    }
+    const cardsContainer = document.getElementById(elementId);
+    cardsContainer.innerHTML = '';
+    for (const place of places) {
+      console.log("Rendering place:", place);
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.setAttribute('data-title', place.title || '');
+      card.setAttribute('data-category', place.category || '');
+      card.innerHTML = `
+        <div class="card-top">
+        <div class="card-header">
+          <div class="card-title">${escapeHtml(place.title || 'Untitled')}</div>
+          <div class="card-tag">${escapeHtml(place.category || 'Uncategorized')}</div>
+        </div>
+      </div>
+      <p class="card-desc">${escapeHtml(place.description || '')}</p>
+      <div class="btn-row">
+        <button class="more-btn btn" aria-label="More about ${escapeHtml(place.title || '')}">Navigate</button>
+        <button class="save-btn btn" aria-label="Save ${escapeHtml(place.title || '')}" aria-data-id="${escapeHtml(place.id || '')}" aria-data-category="${escapeHtml(place.category || '')}">${place.saved === 'saved' ? 'Remove Saved' : 'Save'}</button>
+      </div>`;
+      // Navigate button
+      card.querySelector('.more-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        let destLat = place.lat, destLng = place.lng;
+        if (typeof destLat === 'undefined' || typeof destLng === 'undefined') {
+          alert('No coordinates available for navigation.');
+          return;
+        }
+        const destination = `${destLat},${destLng}`;
+        const url = `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=walking`;
+        window.open(url, '_blank');
+      });
+      // Save/Remove button
+      card.querySelector('.save-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        const placeId = btn.getAttribute('aria-data-id');
+        const category = btn.getAttribute('aria-data-category');
+        fetch('/locations/saved_places', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ placeId, category })
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.message) {
+            alert(data.message);
+            btn.textContent = btn.textContent == 'Save' ? 'Remove Saved' : 'Save';
+          } else {
+            alert(`Failed to save ${place.title}.`);
+          }
+        })
+        .catch(err => {
+          console.error(err);
+          alert(`Error saving ${place.title}.`);
+        });
+      });
+      cardsContainer.appendChild(card);
+    }
+  }
+  function escapeHtml(s) {
+  if (typeof s === 'string') {
+    if (!s) return '';
+    return s.replace(/[&<>"']/g, function (m) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]);
+    });
+  }
+  return s && s.toString ? s.toString() : s === null || s === undefined ? '' : s;
+}
+  fetchAndRenderSavedPlaces();
+</script>
 </html>
 
 

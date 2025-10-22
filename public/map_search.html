@@ -42,25 +42,10 @@
       seg.addEventListener('click', () => {
         document.querySelectorAll('.segmented .seg').forEach(s => s.classList.remove('active'));
         seg.classList.add('active');
-        // Hook: filter cards or map markers here
       });
     });
 
-    // Nav active state (demo-only)
-    document.querySelectorAll('.nav-item').forEach(item => {
-      item.addEventListener('click', (e) => {
-        e.preventDefault();
-        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-        item.classList.add('active');
-      });
-    });
-
-    // More buttons demo
-    document.querySelectorAll('.more-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        alert('Open details (demo) — implement modal/page navigation here.');
-      });
-    });
+  
   </script>
   <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBFS3URxBdnXhfgoeYJEzohEP9I7NZPWIg&libraries=places&callback=initMap" async defer></script>
 
@@ -128,7 +113,7 @@ function highlightCard(title) {
   }
 }
 
-function createCard({ title, category, distance, description, lat, lng, nearestPoint }, isTrail = false) {
+function createCard({ id, title, category, distance, description, lat, lng, nearestPoint, savedStatus }, isTrail = false) {
   const card = document.createElement('article');
   card.className = 'card';
   card.setAttribute('data-title', title || '');
@@ -142,8 +127,15 @@ function createCard({ title, category, distance, description, lat, lng, nearestP
       </div>
     </div>
     <p class="card-desc">${escapeHtml(description || '')}</p>
-    <button class="more-btn" aria-label="More about ${escapeHtml(title || '')}">Navigate</button>
+    <div class="btn-row">
+      <button class="more-btn btn" aria-label="More about ${escapeHtml(title || '')}">Navigate</button>
+      <button class="save-btn btn" aria-label="Save ${escapeHtml(title || '')}" aria-data-id="${escapeHtml(id || '')}" aria-data-category="${escapeHtml(category || '')}">Save</button>
+    </div>
   `;
+  if (savedStatus === 'saved') {
+    const saveBtn = card.querySelector('.save-btn');
+    saveBtn.textContent = 'Remove Saved';
+  }
   card.addEventListener('click', () => {
     if (isTrail) {
       if (lat && lng) {
@@ -178,6 +170,30 @@ function createCard({ title, category, distance, description, lat, lng, nearestP
     const url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=walking`;
     window.open(url, '_blank');
   });
+  card.querySelector('.save-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const btn = e.currentTarget;
+    const placeId = btn.getAttribute('aria-data-id');
+    const category = btn.getAttribute('aria-data-category');
+    fetch('/locations/saved_places', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ placeId, category })
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.message) {
+        alert(data.message);
+        btn.textContent = btn.textContent == 'Save' ? 'Remove Saved' : 'Save';
+      } else {
+        alert(`Failed to save ${title}.`);
+      }
+    })
+    .catch(err => {
+      console.error(err);
+      alert(`Error saving ${title}.`);
+    });
+  });
   return card;
 }
 
@@ -195,39 +211,45 @@ function renderCards(locations) {
     addPolylineForTrail(locations);
     const first = locations.nearestPoint;
     cardsContainer.appendChild(createCard({
+      id: locations.id || '',
       title: 'Green Trail',
       category: locations.category || 'Green Trails',
       distance: locations.distance || '-',
       description: locations.description || 'Nature Way Trail',
       lat: first.lat,
       lng: first.lng,
-      nearestPoint: first
+      nearestPoint: first,
+      savedStatus: locations.saved || 'unsaved'
     }, true));
   } else if (isTrailsArr) {
     locations.forEach(trail => {
       addPolylineForTrail(trail);
       const first = trail.nearestPoint;
       cardsContainer.appendChild(createCard({
+        id: trail.id || '',
         title: trail.title || 'Green Trail',
         category: trail.category || 'Green Trails',
         distance: trail.distance || '-',
         description: trail.description || 'Nature Way Trail',
         lat: first.lat,
         lng: first.lng,
-        nearestPoint: first
+        nearestPoint: first, 
+        savedStatus: trail.saved || 'unsaved'
       }, true));
     });
   } else if (Array.isArray(locations)) {
     locations.forEach(loc => {
       addMarkerForLocation(loc);
       cardsContainer.appendChild(createCard({
+        id: loc.id || '',
         title: loc.title,
         category: loc.category,
         distance: loc.distance,
         description: loc.description,
         lat: loc.lat,
         lng: loc.lng,
-        nearestPoint: loc.nearestPoint
+        nearestPoint: loc.nearestPoint, 
+        savedStatus: loc.saved || 'unsaved'
       }));
     });
   }
@@ -423,6 +445,7 @@ function initMap() {
     if (v === 'Current location') {
       if (!navigator.geolocation) {
         alert('Geolocation not supported by your browser.');
+        showMapLoading(false);
         return;
       }
       navigator.geolocation.getCurrentPosition(async (pos) => {
@@ -457,6 +480,7 @@ function initMap() {
           anchorMarker.setMap(map);
           if (!Array.isArray(locations)) {
             console.error('Expected array from server, got:', locations);
+            showMapLoading(false);
             return;
           }
           locations.forEach(loc => {
@@ -471,16 +495,15 @@ function initMap() {
             description[normalized.title] = normalized.description;
           });
           renderCards(locations);
-          showMapLoading(false);
           console.log('Markers and cards updated with', locations.length, 'items');
         } catch (err) {
           console.error('Error fetching locations:', err);
           alert('Failed to load nearby locations: ' + (err.message || err));
-          showMapLoading(false);
         }
       }, (err) => {
         alert('Error getting current location: ' + err.message);
       }, { timeout: 10000 });
+      showMapLoading(false);
       return;
     }
 

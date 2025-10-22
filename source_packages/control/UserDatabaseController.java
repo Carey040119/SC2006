@@ -1,6 +1,7 @@
 package source_packages.control;
 
 import java.util.*;
+import source_packages.entity.Category;
 import java.io.*;
 import source_packages.entity.User;
 
@@ -11,9 +12,9 @@ public class UserDatabaseController {
     // Update the CSV database with the given user list
     public static void updateDB(List<User> userList) {
         try (PrintWriter pw = new PrintWriter(new FileWriter(USER_DB_PATH))) {
-            pw.println("userId,name,email,passwordHash");
+            pw.println("userId,name,email,passwordHash,saved_buildings,saved_trails,saved_bins");
             for (User user : userList) {
-                pw.printf("%s,%s,%s,%s%n", user.getUserId(), user.getName(), user.getEmail(), user.getPasswordHash());
+                pw.printf("%s,%s,%s,%s,%s,%s,%s%n", user.getUserId(), user.getName(), user.getEmail(), user.getPasswordHash(), user.getSavedBuildings(), user.getSavedTrails(), user.getSavedBins());
             }
             UserDatabaseController.userList = new ArrayList<>(userList);
         } catch (IOException e) {
@@ -27,9 +28,10 @@ public class UserDatabaseController {
         try (BufferedReader br = new BufferedReader(new FileReader(USER_DB_PATH))) {
             String line = br.readLine(); // skip header
             while ((line = br.readLine()) != null) {
-                String[] parts = line.split(",", 4);
-                if (parts.length == 4) {
-                    users.add(new User(parts[0], parts[1], parts[2], parts[3]));
+                // ignore commas within quotes
+                String[] parts = line.split(",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)", -1);
+                if (parts.length == 7) {
+                    users.add(new User(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]));
                 }
             }
         } catch (IOException e) {
@@ -66,7 +68,7 @@ public class UserDatabaseController {
         }
         // Generate new userId
         String newId = String.format("U%03d", userList.size() + 1);
-        User newUser = new User(newId, name, email, passwordHash);
+        User newUser = new User(newId, name, email, passwordHash, "", "", "");
         userList.add(newUser);
         updateDB(userList);
         return true;
@@ -75,7 +77,7 @@ public class UserDatabaseController {
     public static boolean updateUserPassword(String userId, String newPasswordHash) {
         for (User user : userList) {
             if (user.getUserId().equals(userId)) {
-                User updatedUser = new User(user.getUserId(), user.getName(), user.getEmail(), newPasswordHash);
+                User updatedUser = new User(user.getUserId(), user.getName(), user.getEmail(), newPasswordHash, user.getSavedBuildings(), user.getSavedTrails(), user.getSavedBins());
                 userList.remove(user);
                 userList.add(updatedUser);
                 updateDB(userList);
@@ -83,5 +85,47 @@ public class UserDatabaseController {
             }
         }
         return false;
+    }
+
+    public static String add_remove_saved_places(Category category, String id) {
+        User user = AuthController.getCurrentUser();
+        String message = "";
+        if (user != null) {
+            switch (category) {
+                case Category.GREEN_BUILDINGS:
+                    if (user.hasSavedBuilding(id)){
+                        user.removeSavedBuilding(id);
+                        message = "Removed from saved buildings";
+                    } else {
+                        user.addSavedBuilding(id);
+                        message = "Added to saved buildings";
+                    }
+                    break;
+                case Category.GREEN_TRAILS:
+                    if (user.hasSavedTrail(id)){
+                        user.removeSavedTrail(id);
+                        message = "Removed from saved trails";
+                    } else {
+                        user.addSavedTrail(id);
+                        message = "Added to saved trails";
+                    }
+                    break;
+                case Category.RECYCLING_BINS:
+                    if (user.hasSavedBin(id)){
+                        user.removeSavedBin(id);
+                        message = "Removed from saved bins";
+                    } else {
+                        user.addSavedBin(id);
+                        message = "Added to saved bins";
+                    }
+                    break;
+                default:
+                    System.out.println("Invalid category");
+                    return null;
+            }
+            updateDB(userList);
+            return message;
+        }
+        return null;
     }
 }

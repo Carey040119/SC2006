@@ -1,3 +1,4 @@
+
 package source_packages.boundary;
 import com.sun.net.httpserver.HttpHandler;
 import java.util.List;
@@ -12,9 +13,15 @@ import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.AuthProvider;
 
 import source_packages.control.APIController;
+import source_packages.control.AuthController;
+import source_packages.control.UserDatabaseController;
 import source_packages.entity.GreenBuilding;
+import source_packages.entity.RecyclingBin;
+import source_packages.entity.Trail;
+import source_packages.entity.Category;
 import source_packages.entity.GeoPoint;
 
 public class LocationHandler implements HttpHandler {
@@ -26,33 +33,87 @@ public class LocationHandler implements HttpHandler {
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
-        if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
-            // Read request body (JSON: {"lat":1.23,"lng":103.45, "category":"Green Buildings"})
+        String path = exchange.getRequestURI().getPath();
+        String query = exchange.getRequestURI().getRawQuery();
+        String method = exchange.getRequestMethod();
+        if (path.equals("/locations")) {
+            handleLocationsRequest(exchange, method, query);
+        } else if (path.equals("/locations/saved_places")) {
             String body = new String(exchange.getRequestBody().readAllBytes());
             System.err.println(body);
-            // Extract lat/lng manually (basic parsing)
+            String id = extractString(body, "\"placeId\":");
+            String category = extractString(body, "\"category\":");
+            System.err.println("id: " + id + ", category: " + category);
+            Category cat = Category.fromLabel(category);
+            String message = UserDatabaseController.add_remove_saved_places(cat, id);
+            byte[] respBytes = ("{\"message\":\"" + message + "\"}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, respBytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(respBytes);
+            }
+        } else if (path.equals("/locations/get_saved_places") && method.equalsIgnoreCase("POST")) {
+            List<GreenBuilding> savedBuildings = APIController.getUserSavedBuildings();
+            List<RecyclingBin> savedBins = APIController.getUserSavedBins();
+            List<Trail> savedTrails = APIController.getUserSavedTrails();
+            StringBuilder savedPlacesJson = new StringBuilder("{\"green_buildings\":[");
+            for (int i = 0; i < savedBuildings.size(); i++) {
+                GreenBuilding gb = savedBuildings.get(i);
+                savedPlacesJson.append(makeLoc(gb.getId(), gb.getLocation().getLatitude(), gb.getLocation().getLongitude(), gb.getName(), gb.getDescription(), 0.0, Category.GREEN_BUILDINGS.getLabel(), "saved"));
+                if (i < savedBuildings.size() - 1) {
+                    savedPlacesJson.append(",");
+                }
+            }
+            savedPlacesJson.append("],\"recycling_bins\":[");
+            for (int i = 0; i < savedBins.size(); i++) {
+                RecyclingBin rb = savedBins.get(i);
+                savedPlacesJson.append(makeLoc(rb.getId(), rb.getLocation().getLatitude(), rb.getLocation().getLongitude(), rb.getAddress(), rb.getDescription(), 0.0, Category.RECYCLING_BINS.getLabel(), "saved"));
+                if (i < savedBins.size() - 1) {
+                    savedPlacesJson.append(",");
+                }
+            }
+            savedPlacesJson.append("],\"green_trails\":[");
+            for (int i = 0; i < savedTrails.size(); i++) {
+                Trail trail = savedTrails.get(i);
+                savedPlacesJson.append(makeLoc(trail.getId(), trail.nearestPoint.getLatitude(), trail.nearestPoint.getLongitude(), trail.getName(), trail.getDescription(), 0.0, Category.GREEN_TRAILS.getLabel(), "saved"));
+                if (i < savedTrails.size() - 1) {
+                    savedPlacesJson.append(",");
+                }
+            }
+            savedPlacesJson.append("]");
+            savedPlacesJson.append("}");
+            byte[] respBytes = savedPlacesJson.toString().getBytes();
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            exchange.sendResponseHeaders(200, respBytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(respBytes);
+            }
+        } else {
+            exchange.sendResponseHeaders(404, -1); // Not Found
+        }
+    }
+
+    private void handleLocationsRequest(HttpExchange exchange, String method, String query) throws IOException {
+        if ("POST".equalsIgnoreCase(method)) {
+            String body = new String(exchange.getRequestBody().readAllBytes());
+            System.err.println(body);
             double lat = extractNumber(body, "\"lat\":");
             double lng = extractNumber(body, "\"lng\":");
-            String category = extractString(body, "\"category\":");
-
-            System.err.println("Received coordinates: " + lat + ", " + lng + ", category:" + category);
-            if (category.equals("Green Buildings")) {
-                // Run getNearbyGreenBuildings off the server worker thread with a timeout to avoid indefinite blocking
+            String categoryStr = extractString(body, "\"category\":");
+            Category category = Category.fromLabel(categoryStr);
+            System.err.println("Received coordinates: " + lat + ", " + lng + ", category:" + categoryStr);
+            if (category == Category.GREEN_BUILDINGS) {
                 CompletableFuture<List<GreenBuilding>> future = CompletableFuture.supplyAsync(
                         () -> APIController.getNearbyGreenBuildings(new GeoPoint(lat, lng), 10),
                         WORKER
                 );
-            
-
                 List<GreenBuilding> nearbyBuildings;
                 try {
                     nearbyBuildings = future.get(GET_NEARBY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 } catch (TimeoutException te) {
-                    // Timed out — return an empty array or a 503 depending on your desired behavior
                     System.err.println("Timeout while fetching nearby buildings: " + te);
-                    nearbyBuildings = List.of(); // fallback to empty
+                    nearbyBuildings = List.of();
                 } catch (ExecutionException ee) {
-                    // Exception thrown inside getNearbyGreenBuildings
                     System.err.println("Exception in getNearbyGreenBuildings: " + ee.getCause());
                     ee.getCause().printStackTrace();
                     sendError(exchange, 500, "Internal server error");
@@ -62,12 +123,12 @@ public class LocationHandler implements HttpHandler {
                     sendError(exchange, 500, "Request interrupted");
                     return;
                 }
-                
                 StringBuilder nearbyBuildingsJson = new StringBuilder("[");
                 for (int i = 0; i < nearbyBuildings.size(); i++) {
                     GreenBuilding gb = nearbyBuildings.get(i);
                     double distance = new GeoPoint(lat, lng).distanceTo(gb.getLocation());
-                    nearbyBuildingsJson.append(makeLoc(gb.getLocation().getLatitude(), gb.getLocation().getLongitude(), gb.getName(), gb.getDescription(), distance, category));
+                    String savedStatus = AuthController.getCurrentUser().hasSavedBuilding(gb.getId()) ? "saved" : "unsaved";
+                    nearbyBuildingsJson.append(makeLoc(gb.getId(), gb.getLocation().getLatitude(), gb.getLocation().getLongitude(), gb.getName(), gb.getDescription(), distance, category.getLabel(), savedStatus));
                     if (i < nearbyBuildings.size() - 1) {
                         nearbyBuildingsJson.append(",");
                     }
@@ -79,19 +140,17 @@ public class LocationHandler implements HttpHandler {
                 try (OutputStream os = exchange.getResponseBody()) {
                     os.write(respBytes);
                 }
-            } else if (category.equals("Recycling Bins")) {
-                // Handle Recycling Bins similarly
+            } else if (category == Category.RECYCLING_BINS) {
                 CompletableFuture<List<source_packages.entity.RecyclingBin>> future = CompletableFuture.supplyAsync(
                         () -> APIController.getNearbyRecyclingBins(new GeoPoint(lat, lng), 10),
                         WORKER
                 );
-
                 List<source_packages.entity.RecyclingBin> nearbyBins;
                 try {
                     nearbyBins = future.get(GET_NEARBY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 } catch (TimeoutException te) {
                     System.err.println("Timeout while fetching nearby bins: " + te);
-                    nearbyBins = List.of(); // fallback to empty
+                    nearbyBins = List.of();
                 } catch (ExecutionException ee) {
                     System.err.println("Exception in getNearbyRecyclingBins: " + ee.getCause());
                     ee.getCause().printStackTrace();
@@ -102,12 +161,12 @@ public class LocationHandler implements HttpHandler {
                     sendError(exchange, 500, "Request interrupted");
                     return;
                 }
-
                 StringBuilder nearbyBinsJson = new StringBuilder("[");
                 for (int i = 0; i < nearbyBins.size(); i++) {
                     source_packages.entity.RecyclingBin rb = nearbyBins.get(i);
                     double distance = new GeoPoint(lat, lng).distanceTo(rb.getLocation());
-                    nearbyBinsJson.append(makeLoc(rb.getLocation().getLatitude(), rb.getLocation().getLongitude(), rb.getAddress(), rb.getDescription(), distance, category));
+                    String savedStatus = AuthController.getCurrentUser().hasSavedBin(rb.getId()) ? "saved" : "unsaved";
+                    nearbyBinsJson.append(makeLoc(rb.getId(), rb.getLocation().getLatitude(), rb.getLocation().getLongitude(), rb.getAddress(), rb.getDescription(), distance, category.getLabel(), savedStatus));
                     if (i < nearbyBins.size() - 1) {
                         nearbyBinsJson.append(",");
                     }
@@ -118,20 +177,18 @@ public class LocationHandler implements HttpHandler {
                 exchange.sendResponseHeaders(200, respBytes.length);
                 try (OutputStream os = exchange.getResponseBody()) {
                     os.write(respBytes);
-                } 
-            } else if (category.equals("Green Trails")) {
-                // Handle Trails similarly
+                }
+            } else if (category == Category.GREEN_TRAILS) {
                 CompletableFuture<List<source_packages.entity.Trail>> future = CompletableFuture.supplyAsync(
                         () -> APIController.getNearbyTrails(new GeoPoint(lat, lng), 10),
                         WORKER
                 );
-
                 List<source_packages.entity.Trail> nearbyTrails;
                 try {
                     nearbyTrails = future.get(GET_NEARBY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 } catch (TimeoutException te) {
                     System.err.println("Timeout while fetching nearby trails: " + te);
-                    nearbyTrails = List.of(); // fallback to empty
+                    nearbyTrails = List.of();
                 } catch (ExecutionException ee) {
                     System.err.println("Exception in getNearbyTrails: " + ee.getCause());
                     ee.getCause().printStackTrace();
@@ -142,12 +199,12 @@ public class LocationHandler implements HttpHandler {
                     sendError(exchange, 500, "Request interrupted");
                     return;
                 }
-
                 StringBuilder nearbyTrailsJson = new StringBuilder("[");
                 for (int i = 0; i < nearbyTrails.size(); i++) {
-                    source_packages.entity.Trail trail = nearbyTrails.get(i);
+                    Trail trail = nearbyTrails.get(i);
                     double distance = new GeoPoint(lat, lng).distanceTo(trail.nearestPoint);
-                    nearbyTrailsJson.append(makeLocTrail(trail.getCoordinates(), trail.getName(), trail.getDescription(), distance, trail.nearestPoint, category));
+                    String savedStatus = AuthController.getCurrentUser().hasSavedTrail(trail.getId()) ? "saved" : "unsaved";
+                    nearbyTrailsJson.append(makeLocTrail(trail.getId(),trail.getCoordinates(), trail.getName(), trail.getDescription(), distance, trail.nearestPoint, category.getLabel(), savedStatus));
                     if (i < nearbyTrails.size() - 1) {
                         nearbyTrailsJson.append(",");
                     }
@@ -189,7 +246,7 @@ public class LocationHandler implements HttpHandler {
         if (idx == -1) return "";
         int start = idx + key.length() + 1;
         int end = start;
-        while (end < text.length() && (Character.isAlphabetic(text.charAt(end)) || text.charAt(end) == ' ')) {
+        while (end < text.length() && (text.charAt(end) != ',' ) && (text.charAt(end) != '\"')) {
             end++;
         }
         try {
@@ -200,12 +257,12 @@ public class LocationHandler implements HttpHandler {
     }
 
     // Helper to construct a small JSON object manually
-    private String makeLoc(double lat, double lng, String title, String description, double distance, String category) {
-        return String.format("{\"lat\":%.6f,\"lng\":%.6f,\"title\":\"%s\",\"description\":\"%s\", \"distance\":%.2f, \"category\":\"%s\"}", lat, lng, title, description, distance, category);
+    private String makeLoc(String Id, double lat, double lng, String title, String description, double distance, String category, String saved) {
+        return String.format("{\"id\":\"%s\",\"lat\":%.6f,\"lng\":%.6f,\"title\":\"%s\",\"description\":\"%s\", \"distance\":%.2f, \"category\":\"%s\", \"saved\":\"%s\"}", Id, lat, lng, title, description, distance, category, saved);
     }
 
-    private String makeLocTrail(List<List<GeoPoint>> locations, String title, String description, double distance, GeoPoint nearestPoint, String category) {
-        StringBuilder locArray = new StringBuilder("{\"coordinates\": [");
+    private String makeLocTrail(String Id, List<List<GeoPoint>> locations, String title, String description, double distance, GeoPoint nearestPoint, String category, String saved) {
+        StringBuilder locArray = new StringBuilder("{\"id\":\"" + Id + "\",\"coordinates\": [");
         for (int i = 0; i < locations.size(); i++) {
             List<GeoPoint> segment = locations.get(i);
             locArray.append("[");
@@ -223,7 +280,7 @@ public class LocationHandler implements HttpHandler {
         }
         locArray.append("]");
         locArray.append(",\"nearestPoint\":{\"lat\":").append(String.format("%.6f", nearestPoint.getLatitude())).append(",\"lng\":").append(String.format("%.6f", nearestPoint.getLongitude())).append("}");
-        locArray.append(",\"title\":\"").append(title).append("\",\"description\":\"").append(description).append("\",\"distance\":").append(distance).append(",\"category\":\"").append(category).append("\"}");
+        locArray.append(",\"title\":\"").append(title).append("\",\"description\":\"").append(description).append("\",\"distance\":").append(distance).append(",\"category\":\"").append(category).append("\",\"saved\":\"").append(saved).append("\"}");
         return locArray.toString();
     }
 

@@ -1,12 +1,14 @@
 package source_packages.entity;
 
 public class GreenBuilding {
+    private String id;
     private String name;
     private GeoPoint location;
     private String postalCode;
     private String award;
 
-    public GreenBuilding(String buildingName, String postalCode, String award, String coordinates) {
+    public GreenBuilding(String id, String buildingName, String postalCode, String award, String coordinates) {
+        this.id = id;
         this.name = buildingName;
         this.postalCode = postalCode;
         this.award = award;
@@ -47,6 +49,10 @@ public class GreenBuilding {
     }
     public String getDescription() {
         return String.format("Award: %s, Postal Code: %s", award, postalCode);
+    }
+
+    public String getId() {
+        return id;
     }
 
 }

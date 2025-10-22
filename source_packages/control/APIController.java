@@ -87,13 +87,14 @@ public class APIController {
                     for (int i = 0; i < features.length; i++) {
                         String feature = features[i];
                         String properties = extractJsonValue(feature, "\"properties\"");
+                        String id = extractJsonValue(properties, "\"Name\"");
                         String desc = extractJsonValue(properties, "\"Description\"");
                         String buildingName = extractValue(desc, "<th>NAME<\\/th>", "<td>", "<\\/td>");
                         String award = extractValue(desc, "<th>AWARD<\\/th>", "<td>", "<\\/td>");
                         String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
                         String geometry = extractJsonValue(feature, "\"geometry\"");
                         String coordinates = extractJsonValue(geometry, "\"coordinates\"");
-                        green_buildings.add(new GreenBuilding(buildingName, postalCode, award, coordinates));
+                        green_buildings.add(new GreenBuilding(id, buildingName, postalCode, award, coordinates));
                     }
                     System.err.println("Fetched " + green_buildings.size() + " green buildings.");
                 })
@@ -120,13 +121,14 @@ public class APIController {
                 for (int i = 1; i < features.length; i++) {
                     String feature = features[i];
                     String properties = extractJsonValue(feature, "\"properties\"");
+                    String id = extractJsonValue(properties, "\"Name\"");
                     String desc = extractJsonValue(properties, "\"Description\"");
                     String buildingName = extractValue(desc, "<th>NAME<\\/th>", "<td>", "<\\/td>");
                     String award = extractValue(desc, "<th>AWARD<\\/th>", "<td>", "<\\/td>");
                     String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
                     String geometry = extractJsonValue(feature, "\"geometry\"");
                     String coordinates = extractJsonValue(geometry, "\"coordinates\"");
-                    green_buildings.add(new GreenBuilding(buildingName, postalCode, award, coordinates));
+                    green_buildings.add(new GreenBuilding(id, buildingName, postalCode, award, coordinates));
                 }
                 System.err.println("Loaded " + green_buildings.size() + " green buildings from GreenMarkBuildingsGEOJSON.geojson.");
             } catch (Exception e) {
@@ -294,22 +296,31 @@ public class APIController {
                     }
                 }
                 String geojson = sb.toString();
-                String[] features = geojson.split("\"type\"\s*:\s*\"Feature\"");
+                String[] features = geojson.split("\"type\"\\s*:\\s*\"Feature\"");
                 for (int i = 1; i < features.length; i++) {
                     String feature = features[i];
                     String coordsStr = extractJsonValue(feature, "\"coordinates\"");
                     String name = extractJsonValue(feature, "\"Name\"");
                     String id = extractJsonValue(feature, "\"OBJECTID\"");
                     String length = extractJsonValue(feature, "\"Shape_Length\"");
-                    String[] coordPairs = coordsStr.replace("[", "").replace("]", "").split(",");
+
+                    // Robustly extract coordinate pairs using regex
                     List<List<GeoPoint>> geoPointsList = new ArrayList<>();
                     List<GeoPoint> geoPoints = new ArrayList<>();
-                    for (int j = 0; j < coordPairs.length - 1; j += 2) {
-                        double lng = Double.parseDouble(coordPairs[j].trim());
-                        double lat = Double.parseDouble(coordPairs[j + 1].trim());
-                        geoPoints.add(new GeoPoint(lat, lng));
+                    java.util.regex.Pattern coordPattern = java.util.regex.Pattern.compile("\\[\\s*([\\d\\.\\-]+)\\s*,\\s*([\\d\\.\\-]+)\\s*\\]");
+                    java.util.regex.Matcher matcher = coordPattern.matcher(coordsStr);
+                    while (matcher.find()) {
+                        try {
+                            double lng = Double.parseDouble(matcher.group(1));
+                            double lat = Double.parseDouble(matcher.group(2));
+                            geoPoints.add(new GeoPoint(lat, lng));
+                        } catch (Exception e) {
+                            // skip invalid pairs
+                        }
                     }
-                    geoPointsList.add(geoPoints);
+                    if (!geoPoints.isEmpty()) {
+                        geoPointsList.add(geoPoints);
+                    }
                     Trail trail = new Trail("trail_" + id, name, geoPointsList, length);
                     trails.add(trail);
                 }
@@ -382,8 +393,8 @@ public class APIController {
         }
         // Fallback: extract until next commas
         int commaEnd = json.indexOf(",", valueStart);
-        if (commaEnd == -1) commaEnd = json.length();
-        if (braceEnd != -1) return json.substring(valueStart, braceEnd).trim();
+        if (commaEnd == -1) commaEnd = braceEnd;
+        if (commaEnd == -1) return json.substring(valueStart, json.length()).trim();
         return json.substring(valueStart, commaEnd).trim();
     }
 
@@ -448,4 +459,57 @@ public class APIController {
         return nearbyTrails;
     }
 
+    public static List<GreenBuilding> getUserSavedBuildings() {
+        String savedGreenBuildings = AuthController.getCurrentUser().getSavedBuildings();
+        List<GreenBuilding> savedBuildings = new ArrayList<>();
+        if (savedGreenBuildings == null || savedGreenBuildings.isEmpty()) {
+            return savedBuildings;
+        }
+        String[] buildingIds = savedGreenBuildings.split(";");
+        for (String bId : buildingIds) {
+            for (GreenBuilding building : green_buildings) {
+                if (building.getId().equals(bId.trim())) {
+                    savedBuildings.add(building);
+                    break;
+                }
+            }
+        }
+        return savedBuildings;
+    }
+
+    public static List<Trail> getUserSavedTrails() {
+        String savedGreenTrails = AuthController.getCurrentUser().getSavedTrails();
+        List<Trail> savedTrails = new ArrayList<>();
+        if (savedGreenTrails == null || savedGreenTrails.isEmpty()) {
+            return savedTrails;
+        }
+        String[] trailIds = savedGreenTrails.split(";");
+        for (String tId : trailIds) {
+            for (Trail trail : trails) {
+                if (trail.getId().equals(tId.trim())) {
+                    savedTrails.add(trail);
+                    break;
+                }
+            }
+        }
+        return savedTrails;
+    }
+
+    public static List<RecyclingBin> getUserSavedBins() {
+        String savedRecyclingBins = AuthController.getCurrentUser().getSavedBins();
+        List<RecyclingBin> savedBins = new ArrayList<>();
+        if (savedRecyclingBins == null || savedRecyclingBins.isEmpty()) {
+            return savedBins;
+        }
+        String[] binIds = savedRecyclingBins.split(";");
+        for (String binId : binIds) {
+            for (RecyclingBin bin : recycling_bins) {
+                if (bin.getId().equals(binId.trim())) {
+                    savedBins.add(bin);
+                    break;
+                }
+            }
+        }
+        return savedBins;
+    }
 }
