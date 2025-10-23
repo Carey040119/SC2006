@@ -95,7 +95,6 @@ public class LocationHandler implements HttpHandler {
     private void handleLocationsRequest(HttpExchange exchange, String method, String query) throws IOException {
         if ("POST".equalsIgnoreCase(method)) {
             String body = new String(exchange.getRequestBody().readAllBytes());
-            System.err.println(body);
             double lat = extractNumber(body, "\"lat\":");
             double lng = extractNumber(body, "\"lng\":");
             String categoryStr = extractString(body, "\"category\":");
