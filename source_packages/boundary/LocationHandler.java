@@ -39,7 +39,7 @@ public class LocationHandler implements HttpHandler {
         String method = exchange.getRequestMethod();
         if (path.equals("/locations")) {
             handleLocationsRequest(exchange, method, query);
-        } else if (path.equals("/locations/saved_places")) {
+        } else if (path.equals("/locations/saved_places") && method.equalsIgnoreCase("POST")) {
             String body = new String(exchange.getRequestBody().readAllBytes());
             String id = extractString(body, "\"placeId\":");
             String category = extractString(body, "\"category\":");
@@ -100,7 +100,7 @@ public class LocationHandler implements HttpHandler {
             double lng = extractNumber(body, "\"lng\":");
             String categoryStr = extractString(body, "\"category\":");
             Category category = Category.fromLabel(categoryStr);
-            System.err.println("Received coordinates: " + lat + ", " + lng + ", category:" + categoryStr);
+            System.err.println("Received coordinates: " + lat + ", " + lng + ", category: " + categoryStr);
             if (category == Category.GREEN_BUILDINGS) {
                 CompletableFuture<List<GreenBuilding>> future = CompletableFuture.supplyAsync(
                         () -> APIController.getNearbyGreenBuildings(new GeoPoint(lat, lng), 10),

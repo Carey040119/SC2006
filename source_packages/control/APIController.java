@@ -402,7 +402,6 @@ public class APIController {
 
     public static List<GreenBuilding> getNearbyGreenBuildings(GeoPoint userLocation, int maxResults) {
         List<GreenBuilding> nearbyBuildings = new ArrayList<>(green_buildings);
-        System.err.println("Calculating distances from user location: " + userLocation);
         // Sort nearbyBuildings by distance
         nearbyBuildings.sort((a, b) -> {
             double da = userLocation.distanceTo(a.getLocation());
@@ -417,7 +416,6 @@ public class APIController {
 
     public static List<RecyclingBin> getNearbyRecyclingBins(GeoPoint userLocation, int maxResults) {
         List<RecyclingBin> nearbyBins = new ArrayList<>(recycling_bins);
-        System.err.println("Calculating distances from user location: " + userLocation);
         // Sort nearbyBins by distance
         nearbyBins.sort((a, b) -> {
             double da = userLocation.distanceTo(a.getLocation());
@@ -432,7 +430,6 @@ public class APIController {
 
     public static List<Trail> getNearbyTrails(GeoPoint userLocation, int maxResults) {
         List<Trail> nearbyTrails = new ArrayList<>(trails);
-        System.err.println("Calculating distances from user location: " + userLocation);
         // Sort nearbyTrails by distance to the shortest point in each trail
         for (Trail trail : nearbyTrails) {
             double minDist = Double.MAX_VALUE;
