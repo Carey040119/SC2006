@@ -12,8 +12,10 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Scanner;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 import com.google.gson.JsonArray;
@@ -408,10 +410,20 @@ public class APIController {
             double db = userLocation.distanceTo(b.getLocation());
             return Double.compare(da, db);
         });
-        if (nearbyBuildings.size() > maxResults) {
-            return nearbyBuildings.subList(0, maxResults);
+        // Remove duplicates based on coordinates
+        Set<String> uniqueCoords = new HashSet<>();
+        List<GreenBuilding> dedupedBuildings = new ArrayList<>();
+        for (GreenBuilding building : nearbyBuildings) {
+            GeoPoint loc = building.getLocation();
+            String key = loc.getLatitude() + "," + loc.getLongitude();
+            if (uniqueCoords.add(key)) {
+                dedupedBuildings.add(building);
+            }
         }
-        return nearbyBuildings;
+        if (dedupedBuildings.size() > maxResults) {
+            return dedupedBuildings.subList(0, maxResults);
+        }
+        return dedupedBuildings;
     }
 
     public static List<RecyclingBin> getNearbyRecyclingBins(GeoPoint userLocation, int maxResults) {
