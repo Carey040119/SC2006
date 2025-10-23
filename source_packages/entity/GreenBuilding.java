@@ -13,6 +13,10 @@ public class GreenBuilding {
         this.postalCode = postalCode;
         this.award = award;
         setCoordinates(coordinates);
+        // regex check id kml_2812
+        if (!id.matches("kml_\\d+")) {
+            System.err.println("Invalid Green Building ID format: " + id + " " + name + " " + postalCode + " " + award + " " + coordinates);
+        }
     }
 
     public void viewDetails() {

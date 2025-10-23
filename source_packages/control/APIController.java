@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
 
 import source_packages.entity.GeoPoint;
@@ -46,7 +50,7 @@ public class APIController {
         try {
             HttpRequest initialRequest = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .timeout(java.time.Duration.ofSeconds(20))
+                    .timeout(java.time.Duration.ofSeconds(10))
                     .build();
             CompletableFuture<HttpResponse<String>> initialResponse = client.sendAsync(initialRequest, HttpResponse.BodyHandlers.ofString());
             initialResponse
@@ -76,7 +80,7 @@ public class APIController {
                     String fetchUrl = body.substring(urlStart, urlEnd);
                     HttpRequest dataRequest = HttpRequest.newBuilder()
                             .uri(URI.create(fetchUrl))
-                            .timeout(java.time.Duration.ofSeconds(20))
+                            .timeout(java.time.Duration.ofSeconds(10))
                             .build();
                     return client.sendAsync(dataRequest, HttpResponse.BodyHandlers.ofString());
                 })
@@ -85,17 +89,18 @@ public class APIController {
                         throw new RuntimeException("Failed to fetch inner data");
                     }
                     String dataBody = dataResponse.body();
-                    String[] features = dataBody.split("\\},\\s*\\{");
-                    for (int i = 0; i < features.length; i++) {
-                        String feature = features[i];
-                        String properties = extractJsonValue(feature, "\"properties\"");
-                        String id = extractJsonValue(properties, "\"Name\"");
-                        String desc = extractJsonValue(properties, "\"Description\"");
-                        String buildingName = extractValue(desc, "<th>NAME<\\/th>", "<td>", "<\\/td>");
-                        String award = extractValue(desc, "<th>AWARD<\\/th>", "<td>", "<\\/td>");
-                        String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
-                        String geometry = extractJsonValue(feature, "\"geometry\"");
-                        String coordinates = extractJsonValue(geometry, "\"coordinates\"");
+                    JsonObject geojsonObj = JsonParser.parseString(dataBody).getAsJsonObject();
+                    JsonArray features = geojsonObj.getAsJsonArray("features");
+                    for (JsonElement featureElement : features) {
+                        JsonObject feature = featureElement.getAsJsonObject();
+                        JsonObject properties = feature.getAsJsonObject("properties");
+                        String id = properties.has("Name") ? properties.get("Name").getAsString() : "";
+                        String desc = properties.has("Description") ? properties.get("Description").getAsString() : "";
+                        String buildingName = extractValue(desc, "<th>NAME</th>", "<td>", "</td>");
+                        String award = extractValue(desc, "<th>AWARD</th>", "<td>", "</td>");
+                        String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE</th>", "<td>", "</td>");
+                        JsonObject geometry = feature.getAsJsonObject("geometry");
+                        String coordinates = geometry.getAsJsonArray("coordinates").toString();
                         green_buildings.add(new GreenBuilding(id, buildingName, postalCode, award, coordinates));
                     }
                     System.err.println("Fetched " + green_buildings.size() + " green buildings.");
@@ -119,17 +124,18 @@ public class APIController {
                     }
                 }
                 String geojson = sb.toString();
-                String[] features = geojson.split("\"type\"\s*:\s*\"Feature\"");
-                for (int i = 1; i < features.length; i++) {
-                    String feature = features[i];
-                    String properties = extractJsonValue(feature, "\"properties\"");
-                    String id = extractJsonValue(properties, "\"Name\"");
-                    String desc = extractJsonValue(properties, "\"Description\"");
-                    String buildingName = extractValue(desc, "<th>NAME<\\/th>", "<td>", "<\\/td>");
-                    String award = extractValue(desc, "<th>AWARD<\\/th>", "<td>", "<\\/td>");
-                    String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
-                    String geometry = extractJsonValue(feature, "\"geometry\"");
-                    String coordinates = extractJsonValue(geometry, "\"coordinates\"");
+                JsonObject geojsonObj = JsonParser.parseString(geojson).getAsJsonObject();
+                JsonArray features = geojsonObj.getAsJsonArray("features");
+                for (JsonElement featureElement : features) {
+                    JsonObject feature = featureElement.getAsJsonObject();
+                    JsonObject properties = feature.getAsJsonObject("properties");
+                    String id = properties.has("Name") ? properties.get("Name").getAsString() : "";
+                    String desc = properties.has("Description") ? properties.get("Description").getAsString() : "";
+                    String buildingName = extractValue(desc, "<th>NAME</th>", "<td>", "</td>");
+                    String award = extractValue(desc, "<th>AWARD</th>", "<td>", "</td>");
+                    String postalCode = extractValue(desc, "<th>ADDRESSPOSTALCODE</th>", "<td>", "</td>");
+                    JsonObject geometry = feature.getAsJsonObject("geometry");
+                    String coordinates = geometry.getAsJsonArray("coordinates").toString();
                     green_buildings.add(new GreenBuilding(id, buildingName, postalCode, award, coordinates));
                 }
                 System.err.println("Loaded " + green_buildings.size() + " green buildings from GreenMarkBuildingsGEOJSON.geojson.");
@@ -151,30 +157,22 @@ public class APIController {
                 }
             }
             String geojson = sb.toString();
-
-            // Split by "type":"Feature" to get each feature
-            String[] features = geojson.split("\"type\"\\s*:\\s*\"Feature\"");
-            for (int i = 1; i < features.length; i++) { // skip first part (header)
-                String feature = features[i];
-
-                // Extract coordinates array
-                String coordsStr = extractJsonValue(feature, "\"coordinates\"");
-                double lng = 0, lat = 0;
-                String[] coordsArr = coordsStr.replace("[", "").replace("]", "").split(",");
-                if (coordsArr.length >= 2) {
-                    lng = Double.parseDouble(coordsArr[0].trim());
-                    lat = Double.parseDouble(coordsArr[1].trim());
-                }
-
-                // Extract Description field from properties
-                String id = extractJsonValue(feature, "\"Name\"");
-                String descTable = extractJsonValue(feature, "\"Description\"");
-                // Extract NAME, ADDRESSBLOCKHOUSENUMBER, ADDRESSSTREETNAME, DESCRIPTION, ADDRESSPOSTALCODE from HTML table
-                String name = extractValue(descTable, "<th>NAME<\\/th>", "<td>", "<\\/td>");
-                String block = extractValue(descTable, "<th>ADDRESSBLOCKHOUSENUMBER<\\/th>", "<td>", "<\\/td>");
-                String street = extractValue(descTable, "<th>ADDRESSSTREETNAME<\\/th>", "<td>", "<\\/td>");
-                String description = extractValue(descTable, "<th>DESCRIPTION<\\/th>", "<td>", "<\\/td>");
-                String postal = extractValue(descTable, "<th>ADDRESSPOSTALCODE<\\/th>", "<td>", "<\\/td>");
+            JsonObject geojsonObj = JsonParser.parseString(geojson).getAsJsonObject();
+            JsonArray features = geojsonObj.getAsJsonArray("features");
+            for (int i = 0; i < features.size(); i++) {
+                JsonObject feature = features.get(i).getAsJsonObject();
+                JsonObject geometry = feature.getAsJsonObject("geometry");
+                JsonArray coordsArr = geometry.getAsJsonArray("coordinates");
+                double lng = coordsArr.get(0).getAsDouble();
+                double lat = coordsArr.get(1).getAsDouble();
+                JsonObject properties = feature.getAsJsonObject("properties");
+                String id = properties.has("Name") ? properties.get("Name").getAsString() : "";
+                String descTable = properties.has("Description") ? properties.get("Description").getAsString() : "";
+                String name = extractValue(descTable, "<th>NAME</th>", "<td>", "</td>");
+                String block = extractValue(descTable, "<th>ADDRESSBLOCKHOUSENUMBER</th>", "<td>", "</td>");
+                String street = extractValue(descTable, "<th>ADDRESSSTREETNAME</th>", "<td>", "</td>");
+                String description = extractValue(descTable, "<th>DESCRIPTION</th>", "<td>", "</td>");
+                String postal = extractValue(descTable, "<th>ADDRESSPOSTALCODE</th>", "<td>", "</td>");
                 String address = (block + " " + street).trim();
                 GeoPoint location = new GeoPoint(lat, lng);
                 RecyclingBin bin = new RecyclingBin(id, name, address, postal, description, location);
@@ -195,7 +193,7 @@ public class APIController {
         try {
             HttpRequest initialRequest = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .timeout(java.time.Duration.ofSeconds(20))
+                    .timeout(java.time.Duration.ofSeconds(10))
                     .build();
             System.err.println("Fetching trail data from: " + url);
             CompletableFuture<HttpResponse<String>> initialResponse = client.sendAsync(initialRequest, HttpResponse.BodyHandlers.ofString());
@@ -239,7 +237,7 @@ public class APIController {
                 if (fetchUrl == null) throw new RuntimeException("No url found in response");
                 HttpRequest dataRequest = HttpRequest.newBuilder()
                         .uri(URI.create(fetchUrl))
-                        .timeout(java.time.Duration.ofSeconds(20))
+                        .timeout(java.time.Duration.ofSeconds(10))
                         .build();
                 return client.sendAsync(dataRequest, HttpResponse.BodyHandlers.ofString());
             }).thenAccept(dataResponse -> {
@@ -247,34 +245,58 @@ public class APIController {
                     throw new RuntimeException("Failed to fetch inner data");
                 }
                 String dataBody = dataResponse.body();
-                String[] features = dataBody.split("\\},\\s*\\{");
-                for (int i = 0; i < features.length; i++) {
-                    String feature = features[i];
-                    String properties = extractJsonValue(feature, "\"properties\"");
-                    String name = extractJsonValue(properties, "\"Name\"");
-                    String id = extractJsonValue(properties, "\"OBJECTID\"");
-                    String length = extractJsonValue(properties, "\"Shape_Length\"");
-                    String geometry = extractJsonValue(feature, "\"geometry\"");
-                    String coordinates = extractJsonValue(geometry, "\"coordinates\"");
-                    String[] coordPairs = coordinates.split("\\],\\s*\\[");
+                JsonObject geojsonObj = JsonParser.parseString(dataBody).getAsJsonObject();
+                JsonArray features = geojsonObj.getAsJsonArray("features");
+                for (JsonElement featureElement : features) {
+                    JsonObject feature = featureElement.getAsJsonObject();
+                    JsonObject properties = feature.getAsJsonObject("properties");
+                    String name = properties.has("Name") ? properties.get("Name").getAsString() : "";
+                    String id = properties.has("OBJECTID") ? properties.get("OBJECTID").getAsString() : "";
+                    String length = properties.has("Shape_Length") ? properties.get("Shape_Length").getAsString() : "";
+                    JsonObject geometry = feature.getAsJsonObject("geometry");
+                    JsonArray coordsArr = geometry.getAsJsonArray("coordinates");
+
                     List<List<GeoPoint>> geoPointsList = new ArrayList<>();
-                    List<GeoPoint> geoPoints = new ArrayList<>();
-                    for (int j = 0; j < coordPairs.length; j++) {
-                        int closeBrackets = 0;
-                        for (char c : coordPairs[j].toCharArray()) {
-                            if (c == ']') closeBrackets++;
+                    if (coordsArr != null && coordsArr.size() > 0) {
+                        // check if single coordinate array or nested
+                        if (coordsArr.get(0).isJsonArray() && coordsArr.get(0).getAsJsonArray().get(0).isJsonArray()) {
+                            // Nested arrays
+                            for (JsonElement coordInnerArr : coordsArr) {
+                                List<GeoPoint> geoPoints = new ArrayList<>();
+                                
+                                JsonArray innerArr = coordInnerArr.getAsJsonArray();
+                                for (JsonElement coordElem : innerArr) {
+                                    if (coordElem.isJsonArray()) {
+                                        JsonArray pair = coordElem.getAsJsonArray();
+                                        if (pair.size() >= 2) {
+                                            double lng = pair.get(0).getAsDouble();
+                                            double lat = pair.get(1).getAsDouble();
+                                            geoPoints.add(new GeoPoint(lat, lng));
+                                        }
+                                    }
+                                }
+                                
+                                if (!geoPoints.isEmpty()) {
+                                    geoPointsList.add(geoPoints);
+                                }
+                            }
+                        } else {
+                            List<GeoPoint> geoPoints = new ArrayList<>();
+                            for (JsonElement coordPairs : coordsArr) {
+                                JsonArray pair = coordPairs.getAsJsonArray();
+                                if (pair.size() >= 2) {
+                                    double lng = pair.get(0).getAsDouble();
+                                    double lat = pair.get(1).getAsDouble();
+                                    geoPoints.add(new GeoPoint(lat, lng));
+                                }
+                            }
+                            if (!geoPoints.isEmpty()) {
+                                geoPointsList.add(geoPoints);
+                            }
                         }
-                        String pairStr = coordPairs[j].replace("[", "").replace("]", "").trim();
-                        String[] lngLat = pairStr.split(",");
-                        if (lngLat.length >= 2) {
-                            double lng = Double.parseDouble(lngLat[0].trim());
-                            double lat = Double.parseDouble(lngLat[1].trim());
-                            geoPoints.add(new GeoPoint(lat, lng));
-                        }
-                        if (closeBrackets > 1) {
-                            geoPointsList.add(geoPoints);
-                            geoPoints = new ArrayList<>();
-                        }
+                    } else {
+                        System.err.println("Warning: Feature with id " + id + " has no valid coordinates and will be skipped.");
+                        continue;
                     }
                     Trail trail = new Trail("trail_" + id, name, geoPointsList, length);
                     trails.add(trail);
@@ -298,30 +320,58 @@ public class APIController {
                     }
                 }
                 String geojson = sb.toString();
-                String[] features = geojson.split("\"type\"\\s*:\\s*\"Feature\"");
-                for (int i = 1; i < features.length; i++) {
-                    String feature = features[i];
-                    String coordsStr = extractJsonValue(feature, "\"coordinates\"");
-                    String name = extractJsonValue(feature, "\"Name\"");
-                    String id = extractJsonValue(feature, "\"OBJECTID\"");
-                    String length = extractJsonValue(feature, "\"Shape_Length\"");
-
-                    // Robustly extract coordinate pairs using regex
+                JsonObject geojsonObj = JsonParser.parseString(geojson).getAsJsonObject();
+                JsonArray features = geojsonObj.getAsJsonArray("features");
+                for (JsonElement featureElement : features) {
+                    JsonObject feature = featureElement.getAsJsonObject();
+                    JsonObject properties = feature.getAsJsonObject("properties");
+                    String name = properties.has("Name") ? properties.get("Name").getAsString() : "";
+                    String id = properties.has("OBJECTID") ? properties.get("OBJECTID").getAsString() : "";
+                    String length = properties.has("Shape_Length") ? properties.get("Shape_Length").getAsString() : "";
+                    JsonObject geometry = feature.getAsJsonObject("geometry");
+                    JsonArray coordsArr = geometry.getAsJsonArray("coordinates");
+                    // Robustly extract coordinate pairs
                     List<List<GeoPoint>> geoPointsList = new ArrayList<>();
-                    List<GeoPoint> geoPoints = new ArrayList<>();
-                    java.util.regex.Pattern coordPattern = java.util.regex.Pattern.compile("\\[\\s*([\\d\\.\\-]+)\\s*,\\s*([\\d\\.\\-]+)\\s*\\]");
-                    java.util.regex.Matcher matcher = coordPattern.matcher(coordsStr);
-                    while (matcher.find()) {
-                        try {
-                            double lng = Double.parseDouble(matcher.group(1));
-                            double lat = Double.parseDouble(matcher.group(2));
-                            geoPoints.add(new GeoPoint(lat, lng));
-                        } catch (Exception e) {
-                            // skip invalid pairs
+                    if (coordsArr != null && coordsArr.size() > 0) {
+                        // check if single coordinate array or nested
+                        if (coordsArr.get(0).isJsonArray() && coordsArr.get(0).getAsJsonArray().get(0).isJsonArray()) {
+                            // Nested arrays
+                            for (JsonElement coordInnerArr : coordsArr) {
+                                List<GeoPoint> geoPoints = new ArrayList<>();
+                                
+                                JsonArray innerArr = coordInnerArr.getAsJsonArray();
+                                for (JsonElement coordElem : innerArr) {
+                                    if (coordElem.isJsonArray()) {
+                                        JsonArray pair = coordElem.getAsJsonArray();
+                                        if (pair.size() >= 2) {
+                                            double lng = pair.get(0).getAsDouble();
+                                            double lat = pair.get(1).getAsDouble();
+                                            geoPoints.add(new GeoPoint(lat, lng));
+                                        }
+                                    }
+                                }
+                                
+                                if (!geoPoints.isEmpty()) {
+                                    geoPointsList.add(geoPoints);
+                                }
+                            }
+                        } else {
+                            List<GeoPoint> geoPoints = new ArrayList<>();
+                            for (JsonElement coordPairs : coordsArr) {
+                                JsonArray pair = coordPairs.getAsJsonArray();
+                                if (pair.size() >= 2) {
+                                    double lng = pair.get(0).getAsDouble();
+                                    double lat = pair.get(1).getAsDouble();
+                                    geoPoints.add(new GeoPoint(lat, lng));
+                                }
+                            }
+                            if (!geoPoints.isEmpty()) {
+                                geoPointsList.add(geoPoints);
+                            }
                         }
-                    }
-                    if (!geoPoints.isEmpty()) {
-                        geoPointsList.add(geoPoints);
+                    } else {
+                        System.err.println("Warning: Feature with id " + id + " has no valid coordinates and will be skipped.");
+                        continue;
                     }
                     Trail trail = new Trail("trail_" + id, name, geoPointsList, length);
                     trails.add(trail);
@@ -341,63 +391,13 @@ public class APIController {
         if (tdStartIndex == -1) return "";
         tdStartIndex += tdStart.length();
         int tdEndIndex = source.indexOf(tdEnd, tdStartIndex);
-        if (tdEndIndex == -1) return "";
-        return source.substring(tdStartIndex, tdEndIndex).trim();
-    }
-
-    // Helper method to extract JSON value by key
-    private static String extractJsonValue(String json, String key) {
-        int keyIndex = json.indexOf(key);
-        if (keyIndex == -1) return "";
-        int colonIndex = json.indexOf(":", keyIndex);
-        if (colonIndex == -1) return "";
-        int valueStart = colonIndex + 1;
-        // Skip whitespace
-        while (valueStart < json.length() && Character.isWhitespace(json.charAt(valueStart))) {
-            valueStart++;
+        if (tdEndIndex == -1 || tdEndIndex < tdStartIndex || tdStartIndex < 0 || tdEndIndex > source.length()) return "";
+        try {
+            return source.substring(tdStartIndex, tdEndIndex).trim();
+        } catch (Exception e) {
+            System.err.println("extractValue: Invalid substring indices for tags " + thTag + " in source. Returning empty string.");
+            return "";
         }
-        // Handle string value
-        if (json.charAt(valueStart) == '\"') {
-            int valueEnd = valueStart + 1;
-            // Skip until closing quote that is not escaped
-            while (valueEnd < json.length()) {
-                if (json.charAt(valueEnd) == '\"' && json.charAt(valueEnd - 1) != '\\') {
-                    break;
-                }
-                valueEnd++;
-            }
-            if (valueEnd == -1) return "";
-            return json.substring(valueStart+1, valueEnd);
-        }
-        // Handle object/array value
-        int braceStart = json.indexOf("{", valueStart);
-        int braceEnd = json.indexOf("}", braceStart);
-        if (braceStart != -1 && braceEnd != -1) {
-            return json.substring(braceStart, braceEnd + 1);
-        }
-        // Handle nested object/array value
-        int bracketStart = json.indexOf("[", valueStart);
-        int bracketEnd = json.indexOf("]", bracketStart);
-        if (bracketStart != -1 && bracketEnd != -1) {
-            int numOfOpenBrackets = 1;
-            for (int i = bracketStart + 1; i < json.length(); i++) {
-                if (json.charAt(i) == '[') {
-                    numOfOpenBrackets++;
-                } else if (json.charAt(i) == ']') {
-                    numOfOpenBrackets--;
-                    if (numOfOpenBrackets == 0) {
-                        bracketEnd = i;
-                        break;
-                    }
-                }
-            }            
-            return json.substring(bracketStart, bracketEnd + 1);
-        }
-        // Fallback: extract until next commas
-        int commaEnd = json.indexOf(",", valueStart);
-        if (commaEnd == -1) commaEnd = braceEnd;
-        if (commaEnd == -1) return json.substring(valueStart, json.length()).trim();
-        return json.substring(valueStart, commaEnd).trim();
     }
 
     public static List<GreenBuilding> getNearbyGreenBuildings(GeoPoint userLocation, int maxResults) {
