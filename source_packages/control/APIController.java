@@ -16,11 +16,13 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 
+import com.sun.net.httpserver.HttpExchange;
+
 import source_packages.entity.GeoPoint;
 import source_packages.entity.GreenBuilding;
 import source_packages.entity.RecyclingBin;
 import source_packages.entity.Trail;
-
+import static source_packages.control.SessionHelper.getSessionTokenFromCookies;
 
 public class APIController {
     static List<GreenBuilding> green_buildings = new ArrayList<>();
@@ -459,8 +461,8 @@ public class APIController {
         return nearbyTrails;
     }
 
-    public static List<GreenBuilding> getUserSavedBuildings() {
-        String savedGreenBuildings = AuthController.getCurrentUser().getSavedBuildings();
+    public static List<GreenBuilding> getUserSavedBuildings(HttpExchange exchange) {
+        String savedGreenBuildings = AuthController.getCurrentUser(getSessionTokenFromCookies(exchange)).getSavedBuildings();
         List<GreenBuilding> savedBuildings = new ArrayList<>();
         if (savedGreenBuildings == null || savedGreenBuildings.isEmpty()) {
             return savedBuildings;
@@ -477,8 +479,8 @@ public class APIController {
         return savedBuildings;
     }
 
-    public static List<Trail> getUserSavedTrails() {
-        String savedGreenTrails = AuthController.getCurrentUser().getSavedTrails();
+    public static List<Trail> getUserSavedTrails(HttpExchange exchange) {
+        String savedGreenTrails = AuthController.getCurrentUser(getSessionTokenFromCookies(exchange)).getSavedTrails();
         List<Trail> savedTrails = new ArrayList<>();
         if (savedGreenTrails == null || savedGreenTrails.isEmpty()) {
             return savedTrails;
@@ -495,8 +497,8 @@ public class APIController {
         return savedTrails;
     }
 
-    public static List<RecyclingBin> getUserSavedBins() {
-        String savedRecyclingBins = AuthController.getCurrentUser().getSavedBins();
+    public static List<RecyclingBin> getUserSavedBins(HttpExchange exchange) {
+        String savedRecyclingBins = AuthController.getCurrentUser(getSessionTokenFromCookies(exchange)).getSavedBins();
         List<RecyclingBin> savedBins = new ArrayList<>();
         if (savedRecyclingBins == null || savedRecyclingBins.isEmpty()) {
             return savedBins;

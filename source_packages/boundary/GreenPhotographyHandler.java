@@ -11,6 +11,7 @@ import java.io.*;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import static source_packages.control.SessionHelper.getSessionTokenFromCookies;
 
 public class GreenPhotographyHandler implements HttpHandler {
 
@@ -57,8 +58,11 @@ public class GreenPhotographyHandler implements HttpHandler {
         parseMultipartForm(exchange, fileParts, formFields);
 
         String username = "Anonymous";
-        if (AuthController.getCurrentUser() != null) {
-            username = AuthController.getCurrentUser().getName();
+        String sessionToken = getSessionTokenFromCookies(exchange);
+        if (sessionToken != null) {
+            if (AuthController.getCurrentUser(sessionToken) != null) {
+                username = AuthController.getCurrentUser(sessionToken).getName();
+            }
         }
 
         String caption = formFields.getOrDefault("caption", "");

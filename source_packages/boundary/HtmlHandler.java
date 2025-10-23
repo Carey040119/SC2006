@@ -11,8 +11,10 @@ import java.io.InputStream;
 import source_packages.control.*;
 import source_packages.entity.*;
 import java.util.Arrays;
+import static source_packages.control.SessionHelper.getSessionTokenFromCookies;
 
 public class HtmlHandler implements HttpHandler {
+
     // Stub for email existence check
     private boolean emailExistsStub(String email) {
         return UserDatabaseController.getUserByEmail(email) != null;
@@ -32,7 +34,7 @@ public class HtmlHandler implements HttpHandler {
                 break;
             case "/":
             case "/index":
-                handleHtmlPage(exchange, "index.html", false);
+                handleIndexPage(exchange, method);
                 break;
             case "/login":
                 handleLogin(exchange, method);
@@ -64,11 +66,17 @@ public class HtmlHandler implements HttpHandler {
             case "/profile":
                 handleProfile(exchange);
                 break;
-            case "/logout":
-                authController.logout();
+            case "/logout": {
+                String sessionToken = getSessionTokenFromCookies(exchange);
+                if (sessionToken != null) {
+                    authController.logout(sessionToken);
+                    // Remove cookie by setting it expired
+                    exchange.getResponseHeaders().add("Set-Cookie", "sessionToken=deleted; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
+                }
                 exchange.getResponseHeaders().set("Location", "/index");
                 exchange.sendResponseHeaders(302, -1);
                 break;
+            }
             default:
                 if (path.startsWith("/uploads/")) {
                     handleUploads(exchange, path);
@@ -76,6 +84,25 @@ public class HtmlHandler implements HttpHandler {
                     send404(exchange);
                 }
                 break;
+        }
+    }
+    private void handleIndexPage(HttpExchange exchange, String method) throws IOException {
+        String finalHtml = handleHtmlPage(exchange, "index.html", false, true);
+        if (finalHtml == null) {
+            return;
+        }
+        if (exchange.getRequestURI().getRawQuery() != null && exchange.getRequestURI().getRawQuery().contains("error=")) {
+            String error = exchange.getRequestURI().getRawQuery().split("error=")[1];
+            String decodedError = java.net.URLDecoder.decode(error, "UTF-8");
+            String errorMsg = "<div>" + escapeHtml(decodedError) + "</div>";
+            finalHtml = finalHtml.replace("${error}", errorMsg);
+        } else {
+            finalHtml = finalHtml.replace("${error}", "");
+        }
+        exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+        exchange.sendResponseHeaders(200, finalHtml.getBytes().length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(finalHtml.getBytes());
         }
     }
     private void handleResetPassword(HttpExchange exchange, String method, String query) throws IOException {
@@ -130,6 +157,9 @@ public class HtmlHandler implements HttpHandler {
             if (email != null) {
                 // Show reset password form
                 String finalHtml = handleHtmlPage(exchange, "reset_password.html", false, true);
+                if (finalHtml == null) {
+                    return;
+                }
                 finalHtml = finalHtml.replace("${token}", escapeHtml(token));
                 if (query.contains("error=")) {
                     String error = query.split("error=")[1];
@@ -197,7 +227,8 @@ public class HtmlHandler implements HttpHandler {
     }
 
     private void handleUploads(HttpExchange exchange, String path) throws IOException {
-        User currentUser = AuthController.getCurrentUser();
+        String sessionToken = getSessionTokenFromCookies(exchange);
+        User currentUser = AuthController.getCurrentUser(sessionToken);
         if(currentUser != null) {
             Path imagePath = Paths.get("public", path);
             if (!Files.exists(imagePath)) {
@@ -233,8 +264,10 @@ public class HtmlHandler implements HttpHandler {
                     if (pair[0].equals("password")) password = java.net.URLDecoder.decode(pair[1], "UTF-8");
                 }
             }
-            boolean authenticated = authController.authenticate(email, password);
-            if (authenticated) {
+            String sessionToken = authController.authenticate(email, password);
+            if (sessionToken != null) {
+                // Set session token as cookie
+                exchange.getResponseHeaders().add("Set-Cookie", "sessionToken=" + sessionToken + "; Path=/; HttpOnly");
                 exchange.getResponseHeaders().set("Location", "/home");
                 exchange.sendResponseHeaders(302, -1);
             } else {
@@ -298,7 +331,8 @@ public class HtmlHandler implements HttpHandler {
     }
 
     private String handleHtmlPage(HttpExchange exchange, String page, boolean checkUser, boolean needReplaceContent) throws IOException {
-        User currentUser = AuthController.getCurrentUser();
+        String sessionToken = getSessionTokenFromCookies(exchange);
+        User currentUser = AuthController.getCurrentUser(sessionToken);
         if(currentUser != null || !checkUser) {
             Path masterPath = Paths.get("public", "master.html");
             Path contentPath = Paths.get("public", page);
@@ -355,9 +389,9 @@ public class HtmlHandler implements HttpHandler {
                 Path filePath = Paths.get(uploadsDir + fileName);
                 Files.write(filePath, fileData);
 
-                String username = AuthController.getCurrentUser() != null
-                    ? AuthController.getCurrentUser().getName()
-                    : "Anonymous";
+                String sessionToken = getSessionTokenFromCookies(exchange);
+                User user = AuthController.getCurrentUser(sessionToken);
+                String username = user != null ? user.getName() : "Anonymous";
 
                 Photo newPhoto = new Photo(username, caption, "/uploads/" + fileName);
                 GreenPhotographyDatabase.uploadPhoto(newPhoto);
@@ -371,7 +405,8 @@ public class HtmlHandler implements HttpHandler {
     }
 
     private void handleProfile(HttpExchange exchange) throws IOException {
-        User currentUser = AuthController.getCurrentUser();
+        String sessionToken = getSessionTokenFromCookies(exchange);
+        User currentUser = AuthController.getCurrentUser(sessionToken);
         String finalHtml = handleHtmlPage(exchange, "profile.html", true, true);
         if (finalHtml == null) {
             return;

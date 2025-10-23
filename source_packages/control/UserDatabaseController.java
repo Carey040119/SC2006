@@ -1,9 +1,13 @@
 package source_packages.control;
 
 import java.util.*;
+
+import com.sun.net.httpserver.HttpExchange;
+
 import source_packages.entity.Category;
 import java.io.*;
 import source_packages.entity.User;
+import static source_packages.control.SessionHelper.getSessionTokenFromCookies;
 
 public class UserDatabaseController {
     private static final String USER_DB_PATH = "database/User.csv";
@@ -87,8 +91,8 @@ public class UserDatabaseController {
         return false;
     }
 
-    public static String add_remove_saved_places(Category category, String id) {
-        User user = AuthController.getCurrentUser();
+    public static String add_remove_saved_places(HttpExchange exchange, Category category, String id) {
+        User user = AuthController.getCurrentUser(getSessionTokenFromCookies(exchange));
         String message = "";
         if (user != null) {
             switch (category) {

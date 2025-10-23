@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import static source_packages.control.SessionHelper.getSessionTokenFromCookies;
 
 public class GreenCommunityAPIHandler implements HttpHandler {
 
@@ -71,7 +72,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
     private void handleLike(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
-        String username = getCurrentUsername();
+        String username = getCurrentUsername(exchange);
 
         boolean liked = GreenPhotographyDatabase.toggleLike(id, username);
         sendJson(exchange, 200, "{\"liked\":" + liked + "}");
@@ -82,7 +83,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
         String commentText = extractField(body, "comment");
-        String username = getCurrentUsername();
+        String username = getCurrentUsername(exchange);
 
         if (commentText != null && !commentText.isEmpty()) {
             GreenPhotographyDatabase.commentPhoto(id, username, commentText);
@@ -94,7 +95,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
     private void handleDelete(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
-        String username = getCurrentUsername();
+        String username = getCurrentUsername(exchange);
 
         boolean deleted = GreenPhotographyDatabase.deletePhoto(id, username);
         sendJson(exchange, 200, "{\"deleted\":" + deleted + "}");
@@ -105,7 +106,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String id = extractField(body, "id");
         int index = Integer.parseInt(extractField(body, "index"));
-        String username = getCurrentUsername();
+        String username = getCurrentUsername(exchange);
 
         boolean deleted = GreenPhotographyDatabase.deleteComment(id, index, username);
         sendJson(exchange, 200, "{\"deleted\":" + deleted + "}");
@@ -113,7 +114,7 @@ public class GreenCommunityAPIHandler implements HttpHandler {
 
 
     private void handleCurrentUser(HttpExchange exchange) throws IOException {
-        String username = getCurrentUsername();
+        String username = getCurrentUsername(exchange);
         String json = "{\"username\":\"" + username + "\"}";
         sendJson(exchange, 200, json);
     }
@@ -130,9 +131,10 @@ public class GreenCommunityAPIHandler implements HttpHandler {
         return value;
     }
 
-    private String getCurrentUsername() {
-        if (AuthController.getCurrentUser() != null) {
-            return AuthController.getCurrentUser().getName();
+    private String getCurrentUsername(HttpExchange exchange) {
+        String sessionToken = getSessionTokenFromCookies(exchange);
+        if (AuthController.getCurrentUser(sessionToken) != null) {
+            return AuthController.getCurrentUser(sessionToken).getName();
         }
         return "Anonymous";
     }

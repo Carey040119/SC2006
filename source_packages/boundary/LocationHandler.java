@@ -23,6 +23,7 @@ import source_packages.entity.RecyclingBin;
 import source_packages.entity.Trail;
 import source_packages.entity.Category;
 import source_packages.entity.GeoPoint;
+import static source_packages.control.SessionHelper.getSessionTokenFromCookies;
 
 public class LocationHandler implements HttpHandler {
     // Shared small executor for offloading potentially slow work (avoid blocking server worker threads)
@@ -45,7 +46,7 @@ public class LocationHandler implements HttpHandler {
             String category = extractString(body, "\"category\":");
             System.err.println("id: " + id + ", category: " + category);
             Category cat = Category.fromLabel(category);
-            String message = UserDatabaseController.add_remove_saved_places(cat, id);
+            String message = UserDatabaseController.add_remove_saved_places(exchange, cat, id);
             byte[] respBytes = ("{\"message\":\"" + message + "\"}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
             exchange.sendResponseHeaders(200, respBytes.length);
@@ -53,9 +54,9 @@ public class LocationHandler implements HttpHandler {
                 os.write(respBytes);
             }
         } else if (path.equals("/locations/get_saved_places") && method.equalsIgnoreCase("POST")) {
-            List<GreenBuilding> savedBuildings = APIController.getUserSavedBuildings();
-            List<RecyclingBin> savedBins = APIController.getUserSavedBins();
-            List<Trail> savedTrails = APIController.getUserSavedTrails();
+            List<GreenBuilding> savedBuildings = APIController.getUserSavedBuildings(exchange);
+            List<RecyclingBin> savedBins = APIController.getUserSavedBins(exchange);
+            List<Trail> savedTrails = APIController.getUserSavedTrails(exchange);
             StringBuilder savedPlacesJson = new StringBuilder("{\"green_buildings\":[");
             for (int i = 0; i < savedBuildings.size(); i++) {
                 GreenBuilding gb = savedBuildings.get(i);
@@ -127,7 +128,7 @@ public class LocationHandler implements HttpHandler {
                 for (int i = 0; i < nearbyBuildings.size(); i++) {
                     GreenBuilding gb = nearbyBuildings.get(i);
                     double distance = new GeoPoint(lat, lng).distanceTo(gb.getLocation());
-                    String savedStatus = AuthController.getCurrentUser().hasSavedBuilding(gb.getId()) ? "saved" : "unsaved";
+                    String savedStatus = AuthController.getCurrentUser(getSessionTokenFromCookies(exchange)).hasSavedBuilding(gb.getId()) ? "saved" : "unsaved";
                     nearbyBuildingsJson.append(makeLoc(gb.getId(), gb.getLocation().getLatitude(), gb.getLocation().getLongitude(), gb.getName(), gb.getDescription(), distance, category.getLabel(), savedStatus));
                     if (i < nearbyBuildings.size() - 1) {
                         nearbyBuildingsJson.append(",");
@@ -165,7 +166,7 @@ public class LocationHandler implements HttpHandler {
                 for (int i = 0; i < nearbyBins.size(); i++) {
                     source_packages.entity.RecyclingBin rb = nearbyBins.get(i);
                     double distance = new GeoPoint(lat, lng).distanceTo(rb.getLocation());
-                    String savedStatus = AuthController.getCurrentUser().hasSavedBin(rb.getId()) ? "saved" : "unsaved";
+                    String savedStatus = AuthController.getCurrentUser(getSessionTokenFromCookies(exchange)).hasSavedBin(rb.getId()) ? "saved" : "unsaved";
                     nearbyBinsJson.append(makeLoc(rb.getId(), rb.getLocation().getLatitude(), rb.getLocation().getLongitude(), rb.getAddress(), rb.getDescription(), distance, category.getLabel(), savedStatus));
                     if (i < nearbyBins.size() - 1) {
                         nearbyBinsJson.append(",");
@@ -203,7 +204,7 @@ public class LocationHandler implements HttpHandler {
                 for (int i = 0; i < nearbyTrails.size(); i++) {
                     Trail trail = nearbyTrails.get(i);
                     double distance = new GeoPoint(lat, lng).distanceTo(trail.nearestPoint);
-                    String savedStatus = AuthController.getCurrentUser().hasSavedTrail(trail.getId()) ? "saved" : "unsaved";
+                    String savedStatus = AuthController.getCurrentUser(getSessionTokenFromCookies(exchange)).hasSavedTrail(trail.getId()) ? "saved" : "unsaved";
                     nearbyTrailsJson.append(makeLocTrail(trail.getId(),trail.getCoordinates(), trail.getName(), trail.getDescription(), distance, trail.nearestPoint, category.getLabel(), savedStatus));
                     if (i < nearbyTrails.size() - 1) {
                         nearbyTrailsJson.append(",");

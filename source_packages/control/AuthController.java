@@ -5,28 +5,51 @@ import source_packages.entity.ResetToken;
 import source_packages.entity.User;
 
 
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 public class AuthController {
-    private static User currentUser;
+    // Map session token to User
+    private static Map<String, User> activeSessions = new HashMap<>();
     private static ArrayList<ResetToken> resetTokens = new ArrayList<>();
-    public boolean authenticate(String email, String password) {
+
+    /**
+     * Authenticate user and create a session token if successful.
+     * @param email User email
+     * @param password User password
+     * @return session token if successful, null otherwise
+     */
+    public String authenticate(String email, String password) {
         User user = UserDatabaseController.getUserByEmail(email);
         password = HashingUtil.hashPassword(password);
         if (user != null && user.getPasswordHash().equals(password)) {
-            // Successful login
-            currentUser = user;
-            return true;
+            // Successful login, generate session token
+            String sessionToken = UUID.randomUUID().toString();
+            activeSessions.put(sessionToken, user);
+            return sessionToken;
         }
         // Failed login
-        return false;
+        return null;
     }
 
-    public boolean logout() {
-        currentUser = null;
-        return true;
+    /**
+     * Logout user by session token.
+     * @param sessionToken Session token
+     * @return true if session existed and was removed, false otherwise
+     */
+    public boolean logout(String sessionToken) {
+        return activeSessions.remove(sessionToken) != null;
     }
 
-    public static User getCurrentUser() {
-        return currentUser;
+    /**
+     * Get current user by session token.
+     * @param sessionToken Session token
+     * @return User if session exists, null otherwise
+     */
+    public static User getCurrentUser(String sessionToken) {
+        return activeSessions.get(sessionToken);
     }
 
     public boolean register(String name, String email, String password) {
