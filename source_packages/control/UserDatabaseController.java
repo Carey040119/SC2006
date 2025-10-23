@@ -96,7 +96,7 @@ public class UserDatabaseController {
         String message = "";
         if (user != null) {
             switch (category) {
-                case Category.GREEN_BUILDINGS:
+                case GREEN_BUILDINGS:
                     if (user.hasSavedBuilding(id)){
                         user.removeSavedBuilding(id);
                         message = "Removed from saved buildings";
@@ -105,7 +105,7 @@ public class UserDatabaseController {
                         message = "Added to saved buildings";
                     }
                     break;
-                case Category.GREEN_TRAILS:
+                case GREEN_TRAILS:
                     if (user.hasSavedTrail(id)){
                         user.removeSavedTrail(id);
                         message = "Removed from saved trails";
@@ -114,7 +114,7 @@ public class UserDatabaseController {
                         message = "Added to saved trails";
                     }
                     break;
-                case Category.RECYCLING_BINS:
+                case RECYCLING_BINS:
                     if (user.hasSavedBin(id)){
                         user.removeSavedBin(id);
                         message = "Removed from saved bins";
