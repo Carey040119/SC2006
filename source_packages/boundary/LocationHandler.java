@@ -41,10 +41,8 @@ public class LocationHandler implements HttpHandler {
             handleLocationsRequest(exchange, method, query);
         } else if (path.equals("/locations/saved_places")) {
             String body = new String(exchange.getRequestBody().readAllBytes());
-            System.err.println(body);
             String id = extractString(body, "\"placeId\":");
             String category = extractString(body, "\"category\":");
-            System.err.println("id: " + id + ", category: " + category);
             Category cat = Category.fromLabel(category);
             String message = UserDatabaseController.add_remove_saved_places(exchange, cat, id);
             byte[] respBytes = ("{\"message\":\"" + message + "\"}").getBytes(StandardCharsets.UTF_8);
