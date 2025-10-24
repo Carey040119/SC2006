@@ -1,5 +1,6 @@
 package source_packages.control;
 import jakarta.mail.*;
+import source_packages.entity.Settings;
 
 public class EmailSender {
     // Sends a password reset link to the user's email using JavaMail
@@ -28,7 +29,7 @@ public class EmailSender {
             message.setRecipients(jakarta.mail.Message.RecipientType.TO,
                 jakarta.mail.internet.InternetAddress.parse(email));
             message.setSubject("Password Reset Request");
-            String resetLink = "http://localhost:8080/reset_password?token=" + token;
+            String resetLink = Settings.getServerUrl() + "/reset_password?token=" + token;
             String content = "<p>Click the link below to reset your password:</p>"
                 + "<a href='" + resetLink + "'>Reset Password</a>";
             message.setContent(content, "text/html; charset=utf-8");
