@@ -352,3 +352,17 @@ button:hover {
     .map-iframe { height:170px; }
     .card-title { font-size:18px; }
 }
+
+/* green community */
+.like_btn{
+    width:40%;
+}
+.deletePhoto{
+    width:40%;
+}
+.deleteComment{
+    width:10%;
+}
+.addComment{
+    width:20%;
+}

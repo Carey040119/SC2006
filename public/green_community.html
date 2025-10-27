@@ -90,10 +90,10 @@ async function loadPhotos() {
       <p>${photo.caption}</p>
       <img src="${photo.imageUrl}" alt="photo" style="max-width:100%; border-radius:8px;">
       <div style="margin-top:8px;">
-        <button onclick="toggleLike('${photo.id}')">
+        <button class="like_btn" onclick="toggleLike('${photo.id}')">
           ${hasLiked ? "💔 Unlike" : "❤️ Like"} (${photo.likes})
         </button>
-        ${isOwner ? `<button onclick="deletePhoto('${photo.id}')">🗑️ Delete</button>` : ""}
+        ${isOwner ? `<button class="deletePhoto" onclick="deletePhoto('${photo.id}')">🗑️ Delete</button>` : ""}
       </div>
 
       <div class="comments" style="margin-top:10px;">
@@ -106,7 +106,7 @@ async function loadPhotos() {
             <p>
               💬 ${safeComment}
               ${c.startsWith(currentUsername + ":")
-                ? `<button onclick="deleteComment('${photo.id}', ${i})" style="margin-left:5px;">❌</button>`
+                ? `<button class="deleteComment" onclick="deleteComment('${photo.id}', ${i})" style="margin-left:5px;">❌</button>`
                 : ""}
             </p>
           `;
@@ -114,8 +114,8 @@ async function loadPhotos() {
       </div>
 
       <div style="margin-top:5px;">
-        <textarea id="comment-${photo.id}" rows="2" placeholder="Write a comment..." style="width:70%; resize:vertical;"></textarea>
-        <button onclick="addComment('${photo.id}')">💬</button>
+        <textarea id="comment-${photo.id}" rows="2" placeholder="Write a comment..." style="width:100%; resize:vertical;"></textarea>
+        <button class="addComment" onclick="addComment('${photo.id}')">💬</button>
       </div>
     `;
 
